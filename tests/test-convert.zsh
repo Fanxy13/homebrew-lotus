@@ -1,4 +1,4 @@
-# /convert: when yt-dlp cannot read a link, Lotus says why (in yt-dlp's words), tries once more by
+# /yt convert (it was /convert): when yt-dlp cannot read a link, Lotus says why (in yt-dlp's words), tries once more by
 # itself and offers a newer yt-dlp when the site changed – a fake yt-dlp plays the failures
 source $LOTUS_ROOT/lib/core.zsh
 source $LOTUS_ROOT/lib/ui.zsh
@@ -77,7 +77,7 @@ out=$(ui_has_tty() { true }; ui_confirm() { false }; lotus_ytdlp_check 2>&1)
 check_has "a no: it says when it asks again" "$out" "asks again in 7 days"
 check "and keeps a week of quiet" test -s $LOTUS_STATE/ytdlp-asked
 out=$(ui_has_tty() { true }; lotus_ytdlp_check 2>&1)
-check_eq "the next /convert: no question again" "$out" ""
+check_eq "the next /yt convert: no question again" "$out" ""
 rm -f $LOTUS_STATE/ytdlp-asked
 print -r -- 2026.08.19 >| $LOTUS_CACHE/ytdlp-latest
 out=$(lotus_ytdlp_check 2>&1)
@@ -134,3 +134,165 @@ check_has "yt-dlp's other lines are kept for an explanation" "$(<$errs)" "a warn
 out=$(FAKE_RC=1 lotus_convert_live $errs https://youtu.be/abc '%(title)s.%(ext)s' mp4 2>&1; print "status=$?")
 check_has "yt-dlp fails: so does the download" "$out" "status=1"
 bg_ui_end
+
+# ── /yt (3.4.1): /convert is /yt convert, and a video can be saved one chapter at a time ──
+# The fake answers the first look with five chapters (CHAPTERS=0: none), and a chapter's download with ffmpeg's progress
+cat > $HOME/bin/yt-dlp <<'FAKE'
+#!/bin/zsh
+[[ $1 == --version ]] && { print 2026.10.21; exit 0 }
+print -r -- "${(j:|:)@}" >> $HOME/ytdlp-calls
+if (( ${@[(Ie)--skip-download]} )); then
+  print "A Tutorial"
+  print "2:12"
+  if [[ ${CHAPTERS:-1} == 1 ]]; then
+    print "LOTUS-STARTS 0, 10, 20, 89.5, 113"
+    print "LOTUS-ENDS 10, 20, 89.5, 113, 132"
+    print -r -- "LOTUS-NAMES Intro 'Tutorial Start' 'Don'\"'\"'t: a/b?' 'Material Color' Outro"
+  else
+    print "LOTUS-STARTS "; print "LOTUS-ENDS "; print "LOTUS-NAMES "
+  fi
+  print -r -- "$HOME/Downloads/Lotus/A Tutorial.webm"
+  exit 0
+fi
+tpl=${@[${@[(i)-o]}+1]}
+ext=mp4; (( ${@[(Ie)-x]} )) && ext=mp3
+if (( ${@[(Ie)--download-sections]} )); then
+  print "out_time_us=0"; print "total_size=48"; print "progress=continue"
+  print "frame=812"; print "fps=59.9"; print "bitrate=1200.1kbits/s"
+  print "out_time_us=34500000"; print "out_time=00:00:34.500000"; print "total_size=500000"; print "speed=2.1x"; print "progress=continue"
+  print "progress=end"; sleep 0.4
+  print "LOTUS 1000000 1000000 450000.5 NA none"
+else
+  print "LOTUS 2048 2048 1024 0 none"
+fi
+if [[ $ext == mp3 ]]; then print "LOTUS-PP started ExtractAudio"; print "LOTUS-PP finished ExtractAudio"
+else print "LOTUS-PP started VideoRemuxer"; fi
+final="${${${tpl%.\%\(ext\)s}//\%\(title\).150B/A Tutorial}//\%\%/%}.$ext"
+: >| "$final"
+print -r -- "$final"
+FAKE
+chmod 755 $HOME/bin/yt-dlp; cp $HOME/bin/yt-dlp $HOME/bin/yt-dlp.chapters; rehash
+zf_mkdir -p $HOME/Downloads/Lotus
+rm -f $HOME/Downloads/Lotus/*(N)
+
+# the first look: the chapters, and the title, length and file name as before
+: >| $HOME/ytdlp-calls
+lotus_convert_probe $errs https://youtu.be/abc "$HOME/Downloads/Lotus/%(title).150B.%(ext)s" -x >| $HOME/probe.txt 2>&1
+check_eq "the first look: title, length and file as before" "$LOTUS_CONVERT_TITLE|$LOTUS_CONVERT_LEN|$REPLY" "A Tutorial|2:12|$HOME/Downloads/Lotus/A Tutorial.webm"
+check_has "the first look asks for the chapters' titles, quoted" "$(<$HOME/ytdlp-calls)" "LOTUS-NAMES %(chapters.:.title)#q"
+check_eq "five chapters" ${#LOTUS_CONVERT_CH_START} 5
+check_eq "where they start" "$LOTUS_CONVERT_CH_START" "0 10 20 89.5 113"
+check_eq "where they end" "$LOTUS_CONVERT_CH_END" "10 20 89.5 113 132"
+check_eq "a title with quotes, a colon, a slash and a question mark" "$LOTUS_CONVERT_CH_NAME[3]" "Don't: a/b?"
+CHAPTERS=0 lotus_convert_probe $errs https://youtu.be/abc "$HOME/Downloads/Lotus/%(title).150B.%(ext)s" -x >| $HOME/probe.txt 2>&1
+check_eq "a video without chapters: none" "${#LOTUS_CONVERT_CH_START}|$REPLY" "0|$HOME/Downloads/Lotus/A Tutorial.webm"
+
+# chapters that do not add up
+_yt_chapters "0, 10" "10, 20" "Only"
+check_eq "titles that cannot be read: numbers instead" "${(j:|:)LOTUS_CONVERT_CH_NAME}" "Chapter 1|Chapter 2"
+check "one chapter is no choice" eval '! _yt_chapters "0" "10" "One"'
+check "a time that is no number: no chapters" eval '! _yt_chapters "0, x" "10, 20" "a b"'
+check "more ends than starts: no chapters" eval '! _yt_chapters "0, 10" "10, 20, 30" "a b"'
+_yt_time 69;     check_eq "69 s are 1:09" "$REPLY" "1:09"
+_yt_time 3723.9; check_eq "3723.9 s are 1:02:03" "$REPLY" "1:02:03"
+_yt_time 0;      check_eq "0 s are 0:00" "$REPLY" "0:00"
+_yt_file_part "Don't: a/b?"
+check_eq "a chapter in a file name: what a file system may not have, the way yt-dlp writes it" "$REPLY" "Don't： a⧸b？"
+_yt_file_part " ${(l:120::ä:)} "
+_yt_bytes "$REPLY"
+check "a long chapter title: at most 80 bytes in the file name" eval '(( REPLY <= 80 && REPLY >= 78 ))'
+
+# The whole command, its questions answered in turn: <answers…> -- <command…> → out (the screen), calls (yt-dlp's arguments)
+flow() {
+  local -a answers=()
+  while [[ $1 != -- ]]; do answers+=($1); shift; done
+  shift
+  : >| $HOME/ytdlp-calls
+  out=$(
+    ui_choose() { print -r -- "  ? $1: ${(j: | :)@[2,-1]}"; REPLY=$answers[1]; answers=(${answers[2,-1]}); [[ $REPLY == <-> ]] }
+    ui_confirm() { print -r -- "  ? $1"; [[ $2 == y ]] }
+    lotus_convert_deps() { true }; lotus_ytdlp_check() { true }; lotus_os_reveal() { true }; lotus_pet_react() { true }
+    "$@" 2>&1; print "status=$?"
+    print -r -- "screen: $LOTUS_CONVERT_PART · $LOTUS_CONVERT_LEN"
+  )
+  calls=$(<$HOME/ytdlp-calls)
+}
+flow 1 2 3 -- lotus_cmd_convert yt convert https://youtu.be/abc
+check_has "/yt convert: all of it or one chapter?" "$out" "? The video has 5 chapters: All of it (2:12) | One chapter"
+check_has "the chapters with start, end and length" "$out" "| Don't: a/b?        0:20 – 1:29     1:09 |"
+check_has "a long title is not cut where the window is wide enough" "$out" "| Material Color     1:29 – 1:53     0:23 |"
+check_has "only that part, cut exactly, with ffmpeg's progress" "$calls" "--download-sections|*20-89.5|--force-keyframes-at-cuts|--downloader-args|ffmpeg:-progress pipe:1 -nostats"
+check_has "the file is named after the chapter" "$calls" "-o|$HOME/Downloads/Lotus/A Tutorial – Don't： a⧸b？.%(ext)s"
+check_has "the screen: downloading the chapter" "$out" "Downloading the chapter"
+check_has "the screen: which chapter, and its length" "$out" "screen: chapter 3 of 5: Don't: a/b? · 1:09"
+check_has "done" "$out" "Done: ~/Downloads/Lotus/A Tutorial – Don't： a⧸b？.mp3"
+check "the chapter's MP3 is there" test -e "$HOME/Downloads/Lotus/A Tutorial – Don't： a⧸b？.mp3"
+check "ffmpeg's progress lines are not taken for yt-dlp's messages" eval '! grep -q "out_time\|bitrate=\|progress=" $errs'
+
+# ffmpeg's progress moves the bar: how far into the chapter, the bytes written and where they are heading
+LOTUS_CONVERT_SECS=69.5 LOTUS_CONVERT_LEN=1:09
+bg_ui_begin Convert "part|Downloading the chapter|Chapter" "mp3|Making the MP3|MP3" 2>/dev/null
+(( ${+functions[_bg_cancel]} )) || _bg_cancel() { LOTUS_CONVERT_STOP=1 }
+print -l '#!/bin/zsh' 'print out_time_us=34750000; print total_size=500000; print progress=continue; print -r -- "$HOME/Downloads/Lotus/x.mp3"' >| $HOME/bin/yt-dlp
+: >| $HOME/Downloads/Lotus/x.mp3; rehash
+lotus_convert_live $errs https://youtu.be/abc "$HOME/Downloads/Lotus/x.%(ext)s" mp3 --download-sections '*20-89.5' >/dev/null 2>&1
+check_eq "the step: downloading the chapter" "$BGU_CUR" "part"
+check_eq "how far into the chapter" "$BGU_NOTE" "0:34 of 1:09"
+check_eq "the bytes, and where they are heading at this pace" "$BGU_DONE $BGU_TOTAL" "500000 1000000"
+bg_ui_end 2>/dev/null
+LOTUS_CONVERT_SECS=0 LOTUS_CONVERT_LEN=
+rm -f $HOME/Downloads/Lotus/x.mp3
+cp $HOME/bin/yt-dlp.chapters $HOME/bin/yt-dlp 2>/dev/null; rehash
+
+flow 1 1 -- lotus_cmd_convert yt convert https://youtu.be/abc
+check "all of it: no part asked for" eval '[[ $calls != *--download-sections* && $out == *"Done: ~/Downloads/Lotus/A Tutorial.mp3"* ]]'
+
+flow 2 3 1 5 -- lotus_cmd_convert yt chapter https://youtu.be/abc
+check_has "/yt chapter: straight to the list" "$out" "? Which chapter?"
+check "/yt chapter: not asked whether all of it" eval '[[ $out != *"The video has 5 chapters"* ]]'
+check_has "MP4: the last chapter, to its end" "$calls" "--download-sections|*113-132|"
+check_has "MP4: the picture is made again – it says so" "$out" "its picture is made again"
+check_has "MP4: then put together" "$out" "Putting it together"
+check_has "MP4: done" "$out" "Done: ~/Downloads/Lotus/A Tutorial – Outro.mp4"
+
+export CHAPTERS=0
+flow 1 -- lotus_cmd_convert yt chapter https://youtu.be/abc
+check_has "/yt chapter without chapters: says so" "$out" "This video has no chapters."
+check_has "… and offers all of it" "$out" "? Save all of it?"
+check "… which it then saves" eval '[[ $calls != *--download-sections* && $out == *"status=0"* ]]'
+unset CHAPTERS
+
+flow 1 1 -- lotus_cmd_convert convert https://youtu.be/abc
+check_has "/convert still works – and says its new name" "$out" "/convert is called /yt convert now."
+check_has "/convert: the same questions" "$out" "? The video has 5 chapters"
+
+out=$(lotus_cmd_convert yt help 2>&1)
+check_has "/yt help" "$out" "/yt chapter <link>"
+out=$(lotus_cmd_convert yt 2>&1)
+check_has "/yt alone: the help" "$out" "/yt convert <link>"
+out=$(lotus_cmd_convert yt lofi 2>&1; print "status=$?")
+check_has "/yt with a word it does not know" "$out" "Unknown: /yt lofi"
+check_has "… fails" "$out" "status=1"
+
+# A shortcut called yt – the README's example before 3.4.1 – keeps working for the words /yt does not know
+print -l '#!/bin/sh' 'printf "%s\n" "$*" >> "$HOME/opened"' >| $HOME/bin/open
+cp $HOME/bin/open $HOME/bin/xdg-open; chmod 755 $HOME/bin/open $HOME/bin/xdg-open; rehash
+LOTUS_SHORTCUTS[yt]='url|https://www.youtube.com/results?search_query={q}|on'
+lotus_save
+out=$(lotus_cmd_convert yt lofi beats 2>&1)
+check_has "your own /yt: /yt lofi beats searches as before" "$(cat $HOME/opened 2>/dev/null)$out" "https://www.youtube.com/results?search_query=lofi+beats"
+out=$(lotus_cmd_convert yt help 2>&1)
+check_has "… while /yt help is still Lotus' own" "$out" "/yt chapter <link>"
+unset "LOTUS_SHORTCUTS[yt]"; lotus_save
+
+check "/yt is in the table of commands" grep -q $'^Media\t/yt\tyt\t/yt convert <link>\t' $LOTUS_ROOT/data/commands.tsv
+check "/convert is there too, hidden: its alias stays" grep -q $'^Media\t/convert\tconvert\t.*\t1$' $LOTUS_ROOT/data/commands.tsv
+check "a shortcut cannot be called yt any more" eval 'source $LOTUS_ROOT/lib/cmd/shortcuts.zsh; lotus_registry_triggers; (( ${reply[(Ie)/yt]} ))'
+
+# A chapter that was stopped: ffmpeg cannot go on with it, so what it wrote goes – and nothing else
+zf_mkdir -p $HOME/parts
+for f in "Clip [1] – 50%.mp4.part" "Clip [1] – 50%.webm.part" "Clip [1] – 50%.mp3" "Clip [1] – Other.mp4.part" "Clip 1 – 50%.mp4.part"; do : >| "$HOME/parts/$f"; done
+_yt_drop_parts "$HOME/parts/Clip [1] – 50%%.%(ext)s"
+check "a stopped chapter: its unfinished files go" eval '[[ ! -e "$HOME/parts/Clip [1] – 50%.mp4.part" && ! -e "$HOME/parts/Clip [1] – 50%.webm.part" ]]'
+check "… and nothing else: a finished file, another chapter, a name that only looks alike" eval \
+  '[[ -e "$HOME/parts/Clip [1] – 50%.mp3" && -e "$HOME/parts/Clip [1] – Other.mp4.part" && -e "$HOME/parts/Clip 1 – 50%.mp4.part" ]]'

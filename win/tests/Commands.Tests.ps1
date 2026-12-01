@@ -148,11 +148,25 @@ Describe 'music' {
 Describe 'shortcuts' {
     It 'adds a link with {q}, lists it, and runs it with the words' {
         Mock -ModuleName Lotus Open-LotusTarget { $global:LotusLastOpen = $Target; 0 }
-        (lotus shortcut add yt 'https://www.youtube.com/results?search_query={q}' *>&1 | Out-String) | Should -Match '/yt'
-        (lotus shortcut list *>&1 | Out-String) | Should -Match '/yt\s+url'
-        lotus run yt lofi beats *>&1 | Out-Null
+        (lotus shortcut add tube 'https://www.youtube.com/results?search_query={q}' *>&1 | Out-String) | Should -Match '/tube'
+        (lotus shortcut list *>&1 | Out-String) | Should -Match '/tube\s+url'
+        lotus run tube lofi beats *>&1 | Out-Null
         $global:LotusLastOpen | Should -Be 'https://www.youtube.com/results?search_query=lofi+beats'
-        (Get-Content (Join-Path $env:LOTUS_CONF 'settings.zsh') -Raw) | Should -Match "LOTUS_SHORTCUTS=\('yt' 'url\|https://www.youtube.com/results\?search_query=\{q\}\|on'\)"
+        (Get-Content (Join-Path $env:LOTUS_CONF 'settings.zsh') -Raw) | Should -Match "LOTUS_SHORTCUTS=\('tube' 'url\|https://www.youtube.com/results\?search_query=\{q\}\|on'\)"
+    }
+    It 'a shortcut called yt from before 3.4.1 still runs: /yt is a name of Lotus now, not on Windows yet' {
+        Mock -ModuleName Lotus Open-LotusTarget { $global:LotusLastOpen = $Target; 0 }
+        (lotus shortcut add yt https://x.com *>&1 | Out-String) | Should -Match 'is a Lotus command'
+        # made the way an older Lotus made it: in the settings file (every lotus reads it again)
+        InModuleScope Lotus { $script:Shortcuts['yt'] = 'url|https://www.youtube.com/results?search_query={q}|on'; Save-LotusSettings }
+        try {
+            $global:LotusLastOpen = $null
+            lotus yt chill jazz *>&1 | Out-Null
+            $global:LotusLastOpen | Should -Be 'https://www.youtube.com/results?search_query=chill+jazz'
+        } finally { InModuleScope Lotus { [void]$script:Shortcuts.Remove('yt'); Save-LotusSettings } }
+        $global:LotusLastOpen = $null
+        (lotus yt chill jazz *>&1 | Out-String) | Should -Match 'not on Windows yet'
+        $global:LotusLastOpen | Should -BeNullOrEmpty
     }
     It 'runs a Lotus command with the words you add' {
         Mock -ModuleName Lotus Open-LotusTarget { $global:LotusLastOpen = $Target; 0 }
@@ -166,9 +180,9 @@ Describe 'shortcuts' {
         (lotus shortcut add rmall 'rm -rf /' *>&1 | Out-String) | Should -Match 'does not know what to open'
     }
     It 'turns one off and says so when it is run' {
-        lotus shortcut off yt *>&1 | Out-Null
-        (lotus run yt x *>&1 | Out-String) | Should -Match 'turned off'
-        lotus shortcut on yt *>&1 | Out-Null
+        lotus shortcut off tube *>&1 | Out-Null
+        (lotus run tube x *>&1 | Out-String) | Should -Match 'turned off'
+        lotus shortcut on tube *>&1 | Out-Null
     }
 }
 

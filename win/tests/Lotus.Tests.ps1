@@ -263,6 +263,15 @@ Describe 'help, doctor and themes' {
         $out | Should -Match 'Turned off: Weather'
         lotus features weather on *>&1 | Out-Null
     }
+    It 'has /convert for videos – /yt (3.4.1, with one chapter of a video) is not on Windows yet' {
+        $out = lotus cheatsheet *>&1 | Out-String
+        $out | Should -Match '/convert <link>'
+        $out | Should -Not -Match '/yt (convert|chapter)'
+        # the settings of these tests have a shortcut called yt, which would run instead (Commands.Tests.ps1): off for this
+        lotus shortcut off yt *>&1 | Out-Null
+        try { (lotus yt convert https://youtu.be/x *>&1 | Out-String) | Should -Match '/yt .* is not on Windows yet\. Here /convert <link>' }
+        finally { lotus shortcut on yt *>&1 | Out-Null }
+    }
     It 'says what is there' {
         $out = lotus doctor *>&1 | Out-String
         $out | Should -Match 'PowerShell'
@@ -288,6 +297,7 @@ Describe 'the line PowerShell runs when you press Enter' {
     BeforeAll {
         InModuleScope Lotus {
             Initialize-Lotus
+            $script:Shortcuts['tube'] = 'url|https://www.youtube.com/results?search_query={q}|on'
             $script:Shortcuts['yt'] = 'url|https://www.youtube.com/results?search_query={q}|on'
             $script:Shortcuts['old'] = 'url|https://example.com|off'
             Update-LotusShellTables
@@ -300,7 +310,9 @@ Describe 'the line PowerShell runs when you press Enter' {
         @{ Typed = '/caffeine on 90'; Runs = 'lotus caffeine on 90' }
         @{ Typed = '/lotus'; Runs = 'lotus' }
         @{ Typed = '/google rust & go'; Runs = "lotus google rust '&' go" }
-        @{ Typed = '/yt lofi beats'; Runs = 'lotus run yt lofi beats' }
+        @{ Typed = '/tube lofi beats'; Runs = 'lotus run tube lofi beats' }
+        # /yt is a name of Lotus since 3.4.1 (macOS and Linux): a shortcut called yt from before is run by lotus yt here
+        @{ Typed = '/yt lofi beats'; Runs = 'lotus yt lofi beats' }
         @{ Typed = '/old'; Runs = 'lotus suggest /old' }
         @{ Typed = '/weathr'; Runs = 'lotus suggest /weathr' }
         @{ Typed = 'https://example.com/?a=1&b=2'; Runs = "lotus open 'https://example.com/?a=1&b=2'" }

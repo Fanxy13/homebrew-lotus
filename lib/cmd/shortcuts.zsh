@@ -1,4 +1,4 @@
-# lotus – your own commands: lotus shortcut add yt https://youtube.com  →  /yt
+# lotus – your own commands: lotus shortcut add tube https://youtube.com  →  /tube
 # Stored in settings.zsh as LOTUS_SHORTCUTS[name]="type|target|on/off".
 # Types: url (with optional {q} for search words), app, path (folder or file), lotus (a Lotus command).
 # Arbitrary shell commands are deliberately not supported.
@@ -111,7 +111,7 @@ lotus_shortcut_toggle() {
 lotus_shortcuts_list() {
   ui_header Shortcuts "${#LOTUS_SHORTCUTS} saved"
   if (( ! ${#LOTUS_SHORTCUTS} )); then
-    ui_dim "None yet. Example: lotus shortcut add yt https://youtube.com"
+    ui_dim "None yet. Example: lotus shortcut add tube https://youtube.com"
     ui_blank; return 0
   fi
   local n

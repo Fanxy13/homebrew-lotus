@@ -276,3 +276,14 @@ the texts said "macOS user" on Linux.
 - Still not checked: what Finder and Explorer show (the tests look at the files and marks they read), macOS 11 to 14, the question macOS asks the
   first time a terminal uses the Desktop folder, and the file managers of a real GNOME, Cinnamon, MATE, XFCE and KDE desktop (GVfs). The
   matrix says `yes` / `partial` / `yes` since those runs.
+
+### 2026-12-01 – `/yt convert` and one chapter of a video (3.4.1)
+- `/convert` is `/yt convert` (macOS; Linux has the same code): when a video has chapters it asks for all of it or one chapter, `/yt chapter`
+  goes straight to the list. The part comes with `--download-sections "*start-end" --force-keyframes-at-cuts` – a cut without new keyframes
+  started up to 10 s early (a 29 s chapter was 39 s); ffmpeg's `-progress pipe:1` (`--downloader-args`) reaches Lotus on yt-dlp's stdout and moves
+  the bar. Chapters are read in the first look: `%(chapters.:.start_time)l`, `…end_time)l` and the titles as `%(chapters.:.title)#q` (zsh `(z)`/`(Q)`).
+- Windows keeps `/convert` – the owner wanted this for the Mac only: `yt` is a module Windows does not have (`win/Public/lotus.ps1`), so the
+  `/yt` rows stay out of its cheatsheet, `lotus yt` says so, the hidden `/convert` row is shown there (`RowsOnlyHere` in `help.ps1`), and a
+  shortcut named like a command that is not on Windows still runs.
+- Run for real on this Mac (CC-BY video with 5 chapters): MP3 and 1080p MP4 of a 69 s chapter, both 69.000 s; ctrl-c leaves nothing behind.
+  Not run: Linux with real yt-dlp (its tests use stand-ins); a chapter on Windows (there is none).

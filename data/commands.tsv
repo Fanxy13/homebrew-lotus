@@ -59,7 +59,9 @@ AI	-	ai login	lotus ai login	Connect Claude: opens the key page, paste the key o
 AI	-	ai key	lotus ai key openai	Save a key for an OpenAI-compatible API in the Keychain	lotus ai key openai	0
 Device tools	/ios	ios	/ios	iOS tools: AirCard, Nugget, Sideloadly, Dopamine	/ios	0
 Device tools	-	ios devices	/ios devices	Show connected iPhones and iPads	/ios devices	0
-Media	/convert	convert	/convert <link>	Save a video as MP3 or MP4 with yt-dlp	/convert https://youtube.com/watch?v=…	0
+Media	/yt	yt	/yt convert <link>	Save a video as MP3 or MP4 with yt-dlp – all of it, or one of its chapters	/yt convert https://youtube.com/watch?v=…	0
+Media	-	yt chapter	/yt chapter <link>	Save one chapter of a video: pick it from the list, it is cut exactly where it starts and ends	/yt chapter https://youtube.com/watch?v=…	0
+Media	/convert	convert	/convert <link>	Save a video as MP3 or MP4 with yt-dlp	/convert https://youtube.com/watch?v=…	1
 Media	-	visual	/lotus visual	Animated audio visualizer, 8 modes	/lotus visual	0
 Images	/img	img	/img	Crop, turn, straighten, hide faces and convert a picture in your browser – like the iPhone's Photos. Drop it into the window, or ⏎ for the clipboard	/img	0
 Images	-	img edit	/img edit <image>	The same for one picture: a frame to drag, the shape (square, 16:9 …), turn, mirror, straighten, faces hidden in the Face Blur tab – then JPEG, PNG, HEIC … in the Convert tab	/img edit ~/Desktop/IMG_2041.HEIC	0
@@ -77,8 +79,8 @@ Images	-	bg models	/bg models	Models on this Mac: download, check, remove	/bg mo
 Images	-	bg output	/bg output	Change where the PNGs go	/bg output	0
 Images	-	bg	/bg help	Help for Remove BG	/bg help	0
 Shortcuts	-	shortcuts	/lotus shortcuts	View and manage your own commands	/lotus shortcuts	0
-Shortcuts	-	shortcut add	lotus shortcut add <name> <target>	Add a shortcut to a link, app or folder	lotus shortcut add yt https://youtube.com	0
-Shortcuts	-	shortcut rm	lotus shortcut rm <name>	Delete a shortcut	lotus shortcut rm yt	0
+Shortcuts	-	shortcut add	lotus shortcut add <name> <target>	Add a shortcut to a link, app or folder	lotus shortcut add tube https://youtube.com	0
+Shortcuts	-	shortcut rm	lotus shortcut rm <name>	Delete a shortcut	lotus shortcut rm tube	0
 Settings	/settings	settings	/settings	Open the settings menu	/settings	0
 Settings	-	logo	lotus logo import	Paste your own ASCII logo	lotus logo import	0
 Settings	-	themes	/lotus themes	Preview every theme · add your own: lotus themes add (from the Theme Studio on the website)	/lotus themes	0

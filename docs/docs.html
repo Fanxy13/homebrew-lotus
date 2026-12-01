@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/lotus.css?v=3.4.0">
-  <link rel="stylesheet" href="css/pages.css?v=3.4.0">
-  <script src="js/lotus.js?v=3.4.0"></script>
+  <link rel="stylesheet" href="css/lotus.css?v=3.4.1">
+  <link rel="stylesheet" href="css/pages.css?v=3.4.1">
+  <script src="js/lotus.js?v=3.4.1"></script>
 </head>
 <body>
   <lotus-nav></lotus-nav>
@@ -42,7 +42,7 @@
         <tr><td>macOS 11 or newer</td><td>Apple silicon and Intel. Terminal.app shows all colors from macOS 26 on, older versions use 256 colors automatically.</td></tr>
         <tr><td>zsh</td><td>The default shell since macOS 10.15.</td></tr>
         <tr><td>fastfetch</td><td>Installed automatically – it reads the system information.</td></tr>
-        <tr><td>Optional</td><td>Homebrew for <code>/brew</code> and <code>/install</code>, yt-dlp and ffmpeg for <code>/convert</code>, Java for <code>/minecraft</code>, Python 3.10–3.14 for <code>/bg remove</code>. Lotus offers to set them up when you need them. <code>lotus doctor</code> shows what is there.</td></tr>
+        <tr><td>Optional</td><td>Homebrew for <code>/brew</code> and <code>/install</code>, yt-dlp and ffmpeg for <code>/yt convert</code>, Java for <code>/minecraft</code>, Python 3.10–3.14 for <code>/bg remove</code>. Lotus offers to set them up when you need them. <code>lotus doctor</code> shows what is there.</td></tr>
       </table>
     </div>
 
@@ -121,7 +121,7 @@ LOTUS_THEME=<span class="t-acc">'matcha'</span>
 LOTUS_STARTUP=<span class="t-acc">'1'</span>
 LOTUS_WEATHER_LOCATION=<span class="t-acc">'Tokyo'</span>
 LOTUS_AI_PROVIDER=<span class="t-acc">'auto'</span>
-typeset -gA LOTUS_SHORTCUTS=(<span class="t-acc">'yt' 'url|https://youtube.com|on'</span>)</pre></div>
+typeset -gA LOTUS_SHORTCUTS=(<span class="t-acc">'tube' 'url|https://youtube.com|on'</span>)</pre></div>
 
     <h2 class="section" id="ai">The AI terminal</h2>
     <p>Type <code>/ai</code> and the AI terminal opens: a chat you keep typing into – no <code>/ai</code> in front of every message. Ask questions, let it explain code, or let it work in the folder you started it in. <code>lotus ai local</code> puts a model on your Mac with Apple's MLX – no Ollama: it shows what fits your memory (Nucifera 20B – gpt-oss-20b tuned for Lotus, see <a href="https://github.com/Fanxy13/nucifera-20b">nucifera-20b</a> – Qwen3.6 27B, Qwen3-Coder 30B, Devstral Small 2, Qwen3 14B), downloads it once and loads it only while <code>/ai</code> runs. Like every model in <code>/ai</code> it can look at files, change them and run commands – as far as <code>/permissions</code> lets it.</p>

@@ -234,14 +234,14 @@ lotus_doctor() {
     local own=
     [[ $reply[3] == lotus ]] && own=", Lotus' own"
     if [[ -n $reply[2] ]] && (( REPLY >= LOTUS_YTDLP_OLD )); then
-      _row $'\e[1;'"$LOTUS_C[key2]m!"$'\e[0m' yt-dlp "$reply[1]$own – $REPLY days behind $reply[2], /convert offers an update"
+      _row $'\e[1;'"$LOTUS_C[key2]m!"$'\e[0m' yt-dlp "$reply[1]$own – $REPLY days behind $reply[2], /yt convert offers an update"
     elif [[ -z $reply[2] ]] && (( REPLY > 60 )); then
-      _row $'\e[1;'"$LOTUS_C[key2]m!"$'\e[0m' yt-dlp "$reply[1]$own – $REPLY days old, /convert offers an update"
+      _row $'\e[1;'"$LOTUS_C[key2]m!"$'\e[0m' yt-dlp "$reply[1]$own – $REPLY days old, /yt convert offers an update"
     else
-      _row $ok yt-dlp "$reply[1]$own with ffmpeg  (/convert)"
+      _row $ok yt-dlp "$reply[1]$own with ffmpeg  (/yt convert)"
     fi
   else
-    _row $opt yt-dlp "yt-dlp and ffmpeg are needed for /convert"
+    _row $opt yt-dlp "yt-dlp and ffmpeg are needed for /yt convert"
   fi
   (( $+commands[ideviceinfo] )) && _row $ok libimobiledevice "(/ios devices)" || _row $opt libimobiledevice "optional: shows the iOS version of connected devices"
   if lotus_os_java 17; then _row $ok Java "$REPLY  (/minecraft)"; else _row $opt Java "not installed – /minecraft can set it up"; fi

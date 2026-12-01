@@ -11,7 +11,7 @@ foreach ($pair in @(
         'help help', '-h help', '--help help', 'cheatsheet help', 'themes help', 'suggest help',
         'web web', 'github web', 'goat web', 'who web', 'browse web', 'google web', 'search web', 'open web',
         'app app', 'brew brew', 'install install', 'audio audio', 'weather weather', 'ai ai',
-        'ios ios', 'minecraft minecraft', 'mc minecraft', 'convert convert', 'visual visual',
+        'ios ios', 'minecraft minecraft', 'mc minecraft', 'convert convert', 'yt yt', 'visual visual',
         'shortcuts shortcuts', 'shortcut shortcuts', 'run shortcuts', 'logo logo',
         'bg bg', 'log log', 'features setup', 'pets pets', 'pet pets', 'feed pets', 'zetamac pets', 'clock clock',
         'caffeine caffeine', 'awake caffeine', 'ai-tool aitools',
@@ -27,6 +27,7 @@ $script:NotOnWindows = @{
     plugin    = @('Plugins are not on Windows yet: Windows has no sandbox that PowerShell can use, so every plugin will need the approval a full-access one needs.', $true)
     aitools   = @('The AI program is not on Windows yet.', $true)
     shell     = @('bash-init is for bash on macOS and Linux. PowerShell has its own: lotus setup --hook', $false)
+    yt        = @('/yt – a video as MP3 or MP4, or just one of its chapters – is not on Windows yet. Here /convert <link> saves the whole video as MP3 or MP4.', $true)
 }
 
 function lotus {
@@ -81,7 +82,12 @@ function Invoke-LotusDispatch {
         return
     }
     if (-not (Test-Path -LiteralPath (Join-Path $script:LotusModuleRoot "Public/$module.ps1"))) {
-        $why = if ($script:NotOnWindows.ContainsKey($module)) { $script:NotOnWindows[$module] } else { @("lotus $Cmd is not available on Windows yet.", $true) }
+        # a shortcut of yours with this name – made before the name was Lotus' own (/yt, 3.4.1) – still runs here
+        if ($script:Shortcuts.ContainsKey($Cmd) -and $script:Shortcuts[$Cmd] -clike '*|on') {
+            Import-LotusCommand shortcuts
+            return Invoke-Lotusshortcuts 'run' ([string[]](@($Cmd) + @($Rest)))     # as lotus run <name> … does it
+        }
+        $why =if ($script:NotOnWindows.ContainsKey($module)) { $script:NotOnWindows[$module] } else { @("lotus $Cmd is not available on Windows yet.", $true) }
         Write-LotusLine ''
         Write-LotusLine "  $(E '1')$(E key2)!$($script:R) $($why[0])"
         if ($why[1]) { Write-LotusLine "  $(E dim)What works where: $($script:WebsiteStatus)$($script:R)" }
