@@ -262,9 +262,51 @@ check_has "… and offers all of it" "$out" "? Save all of it?"
 check "… which it then saves" eval '[[ $calls != *--download-sections* && $out == *"status=0"* ]]'
 unset CHAPTERS
 
+# ── /convert (3.4.2): every converter and editor of Lotus in one list ──
 flow 1 1 -- lotus_cmd_convert convert https://youtu.be/abc
-check_has "/convert still works – and says its new name" "$out" "/convert is called /yt convert now."
-check_has "/convert: the same questions" "$out" "? The video has 5 chapters"
+check_has "/convert <link>: straight to /yt convert" "$out" "? The video has 5 chapters"
+check "… without the list" eval '[[ $out != *"What do you want to convert or edit?"* ]]'
+
+[[ $LOTUS_OS == macos ]] && bg="|bg remove" || bg=        # Remove BG is the Mac's
+_convert_tools
+check_eq "the list: every converter of Lotus, in its order" "${(j:|:)${(@)reply%%\|*}}" "yt convert|yt chapter|img convert|img edit$bg|html"
+LOTUS_FEATURES_OFF="media live" _convert_tools
+check_eq "a feature that is off: its tools are not in the list" "${(j:|:)${(@)reply%%\|*}}" "img convert|img edit$bg"
+_convert_tools path
+check_eq "for a folder: what takes a folder" "${(j:|:)${(@)reply%%\|*}}" "img convert$bg"
+_convert_tools file
+check_eq "for a file: what takes a file" "${(j:|:)${(@)reply%%\|*}}" "img convert|img edit$bg|html"
+
+# the list on the screen, a pick, and what is handed to the tool – a stand-in for bin/lotus says what it was asked to run
+zf_mkdir -p $HOME/fakeroot/bin $HOME/pics
+print -l '#!/bin/sh' 'echo "ran: lotus $*"' >| $HOME/fakeroot/bin/lotus; chmod 755 $HOME/fakeroot/bin/lotus
+: >| $HOME/pics/a.jpg
+pick() {   # <number> [arguments…] → out
+  local n=$1; shift
+  out=$(ui_has_tty() { true }; ui_choose() { print -r -- "  ? $1: ${(j: | :)@[2,-1]}"; REPLY=$n; [[ $n == <-> ]] }
+        LOTUS_ROOT=$HOME/fakeroot; lotus_convert_menu "$@" 2>&1; print "status=$?")
+}
+pick 3
+check_has "/convert: the list, each with its command" "$out" "? What do you want to convert or edit?: Video → MP3 or MP4"
+check_has "… what it does" "$out" "Pictures → JPEG, PNG, HEIC …  /img convert  one picture, many, or a whole folder"
+check_has "a pick runs that tool, with its own questions" "$out" "ran: lotus img convert"
+pick 2 $HOME/pics/a.jpg
+check_has "/convert <file>: the file goes to the tool picked" "$out" "ran: lotus img edit $HOME/pics/a.jpg"
+check "… and no video is offered for it" eval '[[ $out != *"Video → MP3"* ]]'
+pick 1 $HOME/pics
+check_has "/convert <folder>: the folder goes to the tool picked" "$out" "ran: lotus img convert $HOME/pics"
+cd $HOME/pics; pick 2 a.jpg; cd $HOME
+check_has "a picture in this folder is a file, not a web address (a.jpg)" "$out" "ran: lotus img edit a.jpg"
+pick x
+check_has "cancelled: nothing runs" "$out" "status=0"
+check "… really nothing" eval '[[ $out != *"ran: lotus"* ]]'
+out=$(lotus_convert_menu nothing-here 2>&1; print "status=$?")
+check_has "/convert <what is none of them>: says so" "$out" "Not a link, file or folder"
+check_has "… and fails" "$out" "status=1"
+out=$(lotus_convert_menu 2>&1)
+check_has "no keyboard: the list as commands to type" "$out" "/img convert"
+check_has "… with what each does" "$out" "Video → MP3 or MP4 – from YouTube and other sites"
+check "a picture tool needs no Video Downloads: /convert is core" eval '[[ $(lotus_features; print $LOTUS_FEATURE_OF[convert]) == core ]]'
 
 out=$(lotus_cmd_convert yt help 2>&1)
 check_has "/yt help" "$out" "/yt chapter <link>"

@@ -267,6 +267,8 @@ Describe 'help, doctor and themes' {
         $out = lotus cheatsheet *>&1 | Out-String
         $out | Should -Match '/convert <link>'
         $out | Should -Not -Match '/yt (convert|chapter)'
+        $out | Should -Not -Match 'Every converter and editor'                  # /convert as that list is the Mac's (3.4.2)
+        InModuleScope Lotus { Get-LotusFeatureOf 'convert' } | Should -Be 'media'   # here still part of Video Downloads
         # the settings of these tests have a shortcut called yt, which would run instead (Commands.Tests.ps1): off for this
         lotus shortcut off yt *>&1 | Out-Null
         try { (lotus yt convert https://youtu.be/x *>&1 | Out-String) | Should -Match '/yt .* is not on Windows yet\. Here /convert <link>' }

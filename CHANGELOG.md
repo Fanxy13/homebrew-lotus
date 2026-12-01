@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.4.2 – /convert: every converter in one list
+
+`/convert` shows everything in Lotus that converts or edits pictures and videos, in one list – pick one, and it starts with its own questions. For the Mac (Linux runs the same code); Windows keeps `/convert` as the video converter it was.
+
+- **The list**: Video → MP3 or MP4 (`/yt convert`), One chapter of a video (`/yt chapter`), Pictures → JPEG, PNG, HEIC … (`/img convert`), Edit a picture (`/img edit` – crop, turn, straighten, hide faces), Remove the background (`/bg remove`), Web pages → Word, PDF … (`/html`). Each line says what it does and the command that runs it directly; pick by number, or with the arrows and ⏎.
+- **What you give it decides what is offered**: `/convert <link>` goes straight to `/yt convert` (what `/convert` did before 3.4.1); `/convert <file>` or `/convert <folder>` lists only the tools that take it, and the file or folder goes to the one you pick. Anything else is named as neither a link, a file nor a folder.
+- A tool whose feature is off is left out of the list; `/convert` itself is part of the core now, so turning off Video Downloads keeps the picture tools in it. Remove BG is offered on the Mac only (on Linux it is still being built). Without a keyboard (a script, a pipe) `/convert` prints the list as commands to type.
+- The pets know it: `/help` finds `/convert` and the other converters also when you ask in German, French or Spanish ("umwandeln", "konvertieren", "convertir", "bearbeiten" …).
+- Windows: `/convert` stays the video converter of Video Downloads, and its cheatsheet shows it as before.
+- Tests: `tests/test-convert.zsh` (110 checks, 18 new) – the list in its order, a feature that is off, what a file and a folder get (a picture in this folder is a file, not a web address), the list on the screen, a pick with what is handed to the tool (against a stand-in for `lotus`), a link, something that is none of them, a cancel, no keyboard, and that `/convert` is core. Run for real on a Mac: `/convert` at 80 columns, then "One chapter of a video" from the list – a 24-second chapter as an MP3 of exactly 24.000 seconds. Windows (Pester): its cheatsheet without the list, and `/convert` still in Video Downloads.
+
 ## 3.4.1 – /yt convert, and one chapter of a video
 
 `/convert` is called `/yt convert` now, and it can save just one chapter of a video. This is for the Mac – Linux runs the same code; Windows keeps `/convert` as it was.

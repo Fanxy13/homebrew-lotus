@@ -17,14 +17,13 @@ typeset -gi LOTUS_CONVERT_STOP=0 LOTUS_CONVERT_PID=0
 typeset -ga LOTUS_CONVERT_CH_START=() LOTUS_CONVERT_CH_END=() LOTUS_CONVERT_CH_NAME=()
 typeset -gF LOTUS_CONVERT_SECS=0
 
-# /yt <convert|chapter|help> …, /yt <link> – and /convert <link>, the name of /yt convert before 3.4.1
+# /yt <convert|chapter|help> …, /yt <link> – and /convert, every converter and editor of Lotus in one list
 lotus_cmd_convert() {
   local cmd=$1
   shift
   source $LOTUS_ROOT/lib/cmd/web.zsh
   if [[ $cmd == convert ]]; then
-    local -i yt_old_name=1
-    yt_convert "$@"
+    lotus_convert_menu "$@"
     return
   fi
   case $1 in
@@ -57,6 +56,92 @@ yt_help() {
   ui_blank
 }
 
+# ── /convert: every converter and editor of Lotus in one list ──
+
+# What /convert offers, in its order: "<command>|<name>|<what it does>|<feature>|<what it takes: link, path or file>".
+# A tool whose feature is off is left out; Remove BG is the Mac's (on Linux it is still being built).
+typeset -ga LOTUS_CONVERTERS=(
+  "yt convert|Video → MP3 or MP4|from YouTube and other sites – all of it, or one chapter|media|link"
+  "yt chapter|One chapter of a video|pick it from the video's chapters, cut where it starts and ends|media|link"
+  "img convert|Pictures → JPEG, PNG, HEIC …|one picture, many, or a whole folder|core|path"
+  "img edit|Edit a picture|crop, turn, mirror, straighten, hide faces – in your browser|core|file"
+  "bg remove|Remove the background|the picture without its background, as a PNG|bg|path"
+  "html|Web pages → Word, PDF …|pages, style sheets and scripts as documents|live|file")
+
+# The tools /convert offers here → reply (rows of LOTUS_CONVERTERS). <takes>: all, path (a folder was given) or file.
+_convert_tools() {   # [all|path|file]
+  local row
+  local -a f
+  reply=()
+  lotus_features
+  for row in $LOTUS_CONVERTERS; do
+    f=("${(@s:|:)row}")
+    lotus_feature_on $f[4] || continue
+    [[ $f[4] == bg && $LOTUS_OS != macos ]] && continue
+    case ${1:-all} in
+      path) [[ $f[5] == path ]] || continue ;;
+      file) [[ $f[5] == (path|file) ]] || continue ;;
+    esac
+    reply+=("$row")
+  done
+}
+
+# /convert [<link> | <files or folder>]: the list – a number, or the arrows and ⏎ – and then that tool with its own
+# questions. A link goes straight to /yt convert (what /convert did until 3.4.1); files or a folder are handed to the one
+# you pick, and only the tools that take them are in the list.
+lotus_convert_menu() {
+  local takes=all p=${1/#\~/$HOME} row name
+  local -a f tools opts
+  if (( $# )); then
+    # a file first: photo.jpg would pass for an address too
+    if [[ -d $p ]]; then takes=path
+    elif [[ -e $p || $1 == file://* ]]; then takes=file
+    elif lotus_as_url "$1"; then yt_convert "$@"; return
+    else
+      ui_error "Not a link, file or folder" "$1" "/convert alone shows every converter of Lotus."
+      return 1
+    fi
+  fi
+  _convert_tools $takes
+  tools=("${reply[@]}")
+  ui_header Convert "videos, pictures, backgrounds, web pages"
+  if (( ! ${#tools} )); then
+    ui_error "Nothing here converts this" "$1" "Pictures and folders: /img convert   ·   videos: /yt convert <link>"
+    return 1
+  fi
+  local -i cols=${COLUMNS:-80} nw=0 cw=0 w
+  (( cols > 0 )) || cols=100
+  for row in $tools; do
+    f=("${(@s:|:)row}")
+    (( ${#f[2]} > nw )) && nw=${#f[2]}
+    (( ${#f[1]} + 1 > cw )) && cw=$(( ${#f[1]} + 1 ))
+  done
+  if ! ui_has_tty; then
+    # no keyboard to choose with: the list as commands
+    for row in $tools; do
+      f=("${(@s:|:)row}")
+      print -r -- "    "$'\e['"$LOTUS_C[key]m${(r:cw+2:)${:-/$f[1]}}"$_UI_R"$f[2] – $f[3]"
+    done
+    ui_blank
+    return 0
+  fi
+  for row in $tools; do
+    f=("${(@s:|:)row}")
+    name="${(r:nw:)f[2]}  ${(r:cw:)${:-/$f[1]}}  $f[3]"
+    (( w = cols - 9, ${#name} > w && w > 20 )) && name="${name[1,w-1]}…"
+    opts+=("$name")
+  done
+  ui_choose "What do you want to convert or edit?" $opts || return 0
+  f=("${(@s:|:)tools[REPLY]}")
+  lotus_log INFO convert "/convert → /$f[1]"
+  ui_blank
+  case $f[1] in
+    "yt convert") yt_convert "$@" ;;
+    "yt chapter") yt_convert --chapter "$@" ;;
+    *)            exec $LOTUS_ROOT/bin/lotus ${=f[1]} "$@" ;;
+  esac
+}
+
 # /yt convert [--chapter] [<link>]: the questions, the first look, the download. --chapter goes straight to the list of
 # chapters (/yt chapter).
 yt_convert() {
@@ -64,7 +149,6 @@ yt_convert() {
   [[ $1 == --chapter ]] && { want_chapter=1; shift }
   local link=$1
   ui_header Convert "MP3 or MP4"
-  (( ${yt_old_name:-0} )) && { ui_dim "/convert is called /yt convert now."; ui_blank }
   if [[ -z $link ]]; then
     ui_input "Link" || return 1
     link=$REPLY

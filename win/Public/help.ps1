@@ -37,10 +37,11 @@ function script:Test-LotusCommandOn {
 # Commands of the AI that are the AI program's – the terminal app, models on this computer, the web chat: not on Windows yet
 $script:AiNotHere = @('ai local', 'ai local restart', 'ai server', 'ai server port', 'ai stats')
 
-# Rows of data/commands.tsv for what is not on Windows yet, by command or by usage (none now: the image editor is here)
-$script:RowsNotHere = @()
-# Rows that macOS and Linux hide but Windows shows: /convert is /yt convert there since 3.4.1 (with one chapter of a
-# video), which is not on Windows yet – here /convert stays the command
+# Rows of data/commands.tsv for what is not on Windows yet, by command or by usage: /convert as the list of every
+# converter (macOS and Linux, 3.4.2)
+$script:RowsNotHere = @('/convert')
+# Rows that macOS and Linux hide but Windows shows: there /yt convert saves a video (3.4.1, with one chapter of it),
+# which is not on Windows yet – here /convert <link> stays the command
 $script:RowsOnlyHere = @('convert')
 
 # Words of data/commands.tsv (written for macOS and Linux) in the words of Windows, in this order
