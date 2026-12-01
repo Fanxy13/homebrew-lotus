@@ -85,7 +85,7 @@ function Invoke-LotusDispatch {
         # a shortcut of yours with this name – made before the name was Lotus' own (/yt, 3.4.1) – still runs here
         if ($script:Shortcuts.ContainsKey($Cmd) -and $script:Shortcuts[$Cmd] -clike '*|on') {
             Import-LotusCommand shortcuts
-            return Invoke-LotusShortcut $Cmd $Rest
+            return Invoke-Lotusshortcuts 'run' ([string[]](@($Cmd) + @($Rest)))     # as lotus run <name> … does it
         }
         $why =if ($script:NotOnWindows.ContainsKey($module)) { $script:NotOnWindows[$module] } else { @("lotus $Cmd is not available on Windows yet.", $true) }
         Write-LotusLine ''

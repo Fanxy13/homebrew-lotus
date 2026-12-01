@@ -157,11 +157,16 @@ Describe 'shortcuts' {
     It 'a shortcut called yt from before 3.4.1 still runs: /yt is a name of Lotus now, not on Windows yet' {
         Mock -ModuleName Lotus Open-LotusTarget { $global:LotusLastOpen = $Target; 0 }
         (lotus shortcut add yt https://x.com *>&1 | Out-String) | Should -Match 'is a Lotus command'
-        InModuleScope Lotus { $script:Shortcuts['yt'] = 'url|https://www.youtube.com/results?search_query={q}|on' }
+        # made the way an older Lotus made it: in the settings file (every lotus reads it again)
+        InModuleScope Lotus { $script:Shortcuts['yt'] = 'url|https://www.youtube.com/results?search_query={q}|on'; Save-LotusSettings }
         try {
-            lotus yt lofi beats *>&1 | Out-Null
-            $global:LotusLastOpen | Should -Be 'https://www.youtube.com/results?search_query=lofi+beats'
-        } finally { InModuleScope Lotus { [void]$script:Shortcuts.Remove('yt') } }
+            $global:LotusLastOpen = $null
+            lotus yt chill jazz *>&1 | Out-Null
+            $global:LotusLastOpen | Should -Be 'https://www.youtube.com/results?search_query=chill+jazz'
+        } finally { InModuleScope Lotus { [void]$script:Shortcuts.Remove('yt'); Save-LotusSettings } }
+        $global:LotusLastOpen = $null
+        (lotus yt chill jazz *>&1 | Out-String) | Should -Match 'not on Windows yet'
+        $global:LotusLastOpen | Should -BeNullOrEmpty
     }
     It 'runs a Lotus command with the words you add' {
         Mock -ModuleName Lotus Open-LotusTarget { $global:LotusLastOpen = $Target; 0 }
