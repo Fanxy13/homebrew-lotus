@@ -94,4 +94,13 @@ LOTUS_L+=(
   mc_del_busy_win 'Quelque chose du serveur tourne encore – arrête-le (ou ferme la fenêtre de son start.cmd), puis supprime à nouveau.'
   mc_del_nomove_win 'Il n’a pas pu être mis à la corbeille – rien n’a été supprimé.'
   mc_del_norecycle_win 'Ce système n’a pas de corbeille que Lotus peut utiliser – supprime le dossier toi-même.'
+  # le panneau web (lib/mc/web.zsh)
+  mcw_python 'Le panneau web a besoin de Python 3'  mcw_python_linux 'Installe python3 avec ton gestionnaire de paquets'
+  mcw_starting 'Démarrage du panneau web …'  mcw_failed 'Le panneau web n’a pas démarré – son journal dit pourquoi :'
+  mcw_open 'Le panneau web est ouvert dans ton navigateur : %s'  mcw_lan 'Téléphones et ordinateurs de ton Wi-Fi : %s (le lien complet connecte)'
+  mcw_keeps 'Il continue en arrière-plan – les redémarrages planifiés en ont besoin. /mc web stop l’arrête.'
+  mcw_stopped 'Le panneau web est arrêté'  mcw_not_running 'Le panneau web ne tourne pas – /mc web le démarre'
+  mcw_running 'Le panneau web tourne : %s'
+  mcw_h_open 'tous les serveurs dans le navigateur'  mcw_h_lan 'pareil, aussi pour les téléphones de ton Wi-Fi'
+  mcw_h_stop 'arrête le panneau web'  mcw_h_mcp 'ses outils pour une IA (MCP) – claude mcp add lotus-minecraft -- lotus mc mcp'
 )

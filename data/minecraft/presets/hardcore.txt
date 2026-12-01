@@ -1,0 +1,34 @@
+# Lotus preset – the format is explained in data/minecraft/README.md
+[preset]
+name = Hardcore
+about = One life, hard monsters – who lasts the longest?
+icon = hardcore
+
+[server]
+type = paper
+memory = 4G
+
+[world]
+gamemode = survival
+difficulty = hard
+hardcore = on
+pvp = on
+whitelist = on
+max-players = 10
+
+[look]
+motd = <gradient:#f83600:#f9d423><b>HARDCORE</b></gradient> &7one life
+motd2 = &8Do not die.
+
+[leaderboard]
+show = on
+title = <gradient:#f83600:#f9d423><b>Still alive</b></gradient>
+line = space
+line = top playtime 5
+line = space
+line = top mobkills 3
+line = mine playtime
+line = countdown
+
+[schedule]
+restart = 05:00

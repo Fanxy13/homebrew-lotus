@@ -1,0 +1,35 @@
+# Lotus preset – the format is explained in data/minecraft/README.md
+[preset]
+name = Survival with friends
+about = The classic: build, mine and explore together – only friends on the list
+icon = friends
+
+[server]
+type = paper
+memory = 4G
+
+[world]
+gamemode = survival
+difficulty = normal
+pvp = on
+max-players = 10
+whitelist = on
+view-distance = 10
+
+[look]
+motd = <gradient:#ff8ab4:#ffd27a><b>Survival</b></gradient> &7with friends
+motd2 = &8Build · Mine · Explore
+
+[leaderboard]
+show = on
+line = space
+line = top playtime 3
+line = space
+line = mine kills
+line = mine deaths
+line = online
+line = countdown
+
+[schedule]
+restart = 05:00
+warn = 10m 5m 1m 30s 10s

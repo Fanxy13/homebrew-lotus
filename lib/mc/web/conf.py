@@ -1,0 +1,367 @@
+"""lotus.txt – all settings of one Minecraft server in one text file, and presets in the same format.
+
+    [section]
+    key = value        # a note after the value
+    # a line of notes
+
+Keys can repeat where the order matters (line = … in [leaderboard], message = … in [announcements]).
+The format is explained for people in data/minecraft/README.md – keep both in step.
+"""
+import os
+import re
+
+HEADER = """\
+# Lotus · the settings of this Minecraft server, all in one file.
+# Change them in the web panel (/mc web) or right here – the panel picks up what you write.
+# [section] starts a group, key = value sets one setting, # starts a note.
+# Every key is explained at https://github.com/Fanxy13/homebrew-lotus/blob/main/data/minecraft/README.md
+"""
+
+# The sections in the order they are written, each with its note
+SECTIONS = [
+    ("preset", "What this preset is (only in preset files)"),
+    ("server", "The server itself – a new memory or port counts from the next start"),
+    ("world", "The game – the same settings as server.properties"),
+    ("look", "How the server looks in the server list: two lines of description (colors: &a, <gradient:#ff8ab4:#ffd27a>…)"),
+    ("players", "Names, separated by commas – the panel keeps these lists up to date"),
+    ("plugins", "Plugins (or mods) from Modrinth by their name there – a new one is installed with the next restart"),
+    ("leaderboard", "The scoreboard at the side of the screen – one line = … per line, from top to bottom"),
+    ("announcements", "Big text in the middle of every player's screen, again and again – message = title | subtitle"),
+    ("schedule", "Restarts on their own, with a countdown"),
+    ("dashboard", "The tiles of the panel's dashboard, in their order, each with its size: s, m or l"),
+    ("panel", "The web panel"),
+]
+
+# [world] key → (server.properties key, kind, default)
+WORLD = {
+    "gamemode": ("gamemode", "enum:survival|creative|adventure|spectator", "survival"),
+    "difficulty": ("difficulty", "enum:peaceful|easy|normal|hard", "easy"),
+    "hardcore": ("hardcore", "bool", "off"),
+    "pvp": ("pvp", "bool", "on"),
+    "max-players": ("max-players", "int:1:500", "20"),
+    "view-distance": ("view-distance", "int:3:32", "10"),
+    "simulation-distance": ("simulation-distance", "int:3:32", "10"),
+    "spawn-protection": ("spawn-protection", "int:0:64", "16"),
+    "whitelist": ("white-list", "bool", "off"),
+    "online-mode": ("online-mode", "bool", "on"),
+    "allow-flight": ("allow-flight", "bool", "off"),
+    "command-blocks": ("enable-command-block", "bool", "off"),
+    "nether": ("allow-nether", "bool", "on"),
+    "structures": ("generate-structures", "bool", "on"),
+    "force-gamemode": ("force-gamemode", "bool", "off"),
+    "idle-kick": ("player-idle-timeout", "int:0:1440", "0"),
+    "seed": ("level-seed", "text", ""),
+    "world-type": ("level-type", "enum:normal|flat|large_biomes|amplified", "normal"),
+    "world-name": ("level-name", "text", "world"),
+}
+SERVER = {
+    "port": ("server-port", "int:1:65535", "25565"),
+}
+BOOL_PROPS = {v[0] for v in list(WORLD.values()) + list(SERVER.values()) if v[1] == "bool"}
+
+STATS = ["kills", "deaths", "mobkills", "playtime", "money", "mined", "jumps", "walked", "fish", "damage", "kd",
+         "level", "trades", "diamonds"]
+WIDGETS = ["status", "players", "tps", "memory", "cpu", "chart", "map", "console", "address", "board", "schedule",
+           "announce", "plugins", "events", "world"]
+DEFAULT_WIDGETS = "status m, players m, tps s, memory s, chart l, map m, console m, address s, schedule s"
+DEFAULT_BOARD = ["space", "top kills 3", "space", "mine kills", "mine playtime", "online", "countdown", "space",
+                 "address"]
+
+
+def yes(v):
+    return str(v).strip().lower() in ("on", "yes", "true", "1", "y", "an", "ja", "oui", "si", "sí")
+
+
+class Config:
+    """The settings as sections of (key, value) lines – the order of repeated keys is kept."""
+
+    def __init__(self):
+        self.sec = {}
+
+    @classmethod
+    def parse(cls, text):
+        c = cls()
+        cur = None
+        for raw in str(text or "").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            m = re.fullmatch(r"\[([A-Za-z0-9_-]+)\]", line)
+            if m:
+                cur = m.group(1).lower()
+                c.sec.setdefault(cur, [])
+                continue
+            if cur is None or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip().lower()
+            v = _strip_note(v.strip())
+            if k:
+                c.sec[cur].append((k, v))
+        return c
+
+    def get(self, sec, key, default=None):
+        for k, v in reversed(self.sec.get(sec, [])):
+            if k == key:
+                return v
+        return default
+
+    def all(self, sec, key):
+        return [v for k, v in self.sec.get(sec, []) if k == key]
+
+    def set(self, sec, key, value):
+        """One value for a key (it replaces all of them); None removes the key."""
+        lines = self.sec.setdefault(sec, [])
+        at = next((i for i, (k, _) in enumerate(lines) if k == key), None)
+        lines[:] = [(k, v) for k, v in lines if k != key]
+        if value is None:
+            return
+        value = str(value).replace("\n", " ").strip()
+        if at is None or at > len(lines):
+            lines.append((key, value))
+        else:
+            lines.insert(at, (key, value))
+
+    def set_all(self, sec, key, values):
+        lines = self.sec.setdefault(sec, [])
+        at = next((i for i, (k, _) in enumerate(lines) if k == key), len(lines))
+        rest = [(k, v) for k, v in lines if k != key]
+        at = min(at, len(rest))
+        lines[:] = rest[:at] + [(key, str(v).replace("\n", " ").strip()) for v in values] + rest[at:]
+
+    def section(self, sec):
+        return list(self.sec.get(sec, []))
+
+    def copy(self):
+        c = Config()
+        c.sec = {k: list(v) for k, v in self.sec.items()}
+        return c
+
+    def text(self, header=HEADER):
+        out = [header.rstrip("\n"), ""]
+        names = [s for s, _ in SECTIONS] + [s for s in self.sec if s not in dict(SECTIONS)]
+        notes = dict(SECTIONS)
+        for s in names:
+            lines = self.sec.get(s)
+            if not lines:
+                continue
+            out.append("[%s]" % s)
+            if s in notes:
+                out.append("# " + notes[s])
+            for k, v in lines:
+                out.append("%s = %s" % (k, _keep_hash(v)))
+            out.append("")
+        return "\n".join(out).rstrip("\n") + "\n"
+
+
+def _strip_note(v):
+    """value  # note → value. A # that belongs to the value (a color: #ff8ab4, or written \\#) stays."""
+    out = []
+    i = 0
+    while i < len(v):
+        c = v[i]
+        if c == "\\" and i + 1 < len(v) and v[i + 1] == "#":
+            out.append("#")
+            i += 2
+            continue
+        if c == "#" and (i == 0 or v[i - 1] in " \t") and not re.match(r"#[0-9a-fA-F]{6}\b", v[i:]):
+            break
+        out.append(c)
+        i += 1
+    return "".join(out).strip()
+
+
+def _keep_hash(v):
+    """A # that would start a note when the file is read again is written \\#."""
+    return re.sub(r"(^|(?<=[ \t]))#(?![0-9a-fA-F]{6}\b)", r"\\#", v)
+
+
+def names(v):
+    return [n for n in (x.strip() for x in re.split(r"[,\s]+", v or "")) if re.fullmatch(r"[A-Za-z0-9_.]{1,16}", n)]
+
+
+def names_or_slugs(v):
+    """Modrinth projects by their name there (the slug) or id: essentialsx, luckperms …"""
+    return [n for n in (x.strip().lower() for x in re.split(r"[,\s]+", v or "")) if re.fullmatch(r"[a-z0-9_-]{2,64}", n)]
+
+
+def check_value(kind, v):
+    """A value for a key of [world]: cleaned, or None when it is not one."""
+    v = str(v).strip()
+    if kind == "bool":
+        low = v.lower()
+        if low in ("on", "yes", "true", "1", "y"):
+            return "on"
+        if low in ("off", "no", "false", "0", "n"):
+            return "off"
+        return None
+    if kind.startswith("int:"):
+        _, lo, hi = kind.split(":")
+        try:
+            n = int(float(v))
+        except ValueError:
+            return None
+        return str(max(int(lo), min(int(hi), n)))
+    if kind.startswith("enum:"):
+        opts = kind[5:].split("|")
+        low = v.lower().replace("minecraft:", "").replace(" ", "_")
+        return low if low in opts else None
+    return v.replace("\n", " ")
+
+
+def to_prop(key, kind, v):
+    """[world] value → server.properties value."""
+    if kind == "bool":
+        return "true" if v == "on" else "false"
+    if key == "level-type":
+        return "minecraft:" + v
+    return v
+
+
+def from_prop(kind, v):
+    if kind == "bool":
+        return "on" if str(v).strip().lower() == "true" else "off"
+    if kind.startswith("enum:"):
+        return check_value(kind, v) or v
+    return v
+
+
+def memory(v):
+    """4G, 4 GB, 4096M → "4G" / "4096M", or None."""
+    m = re.fullmatch(r"\s*(\d{1,6})\s*([GgMm])?[Bb]?\s*", str(v or ""))
+    if not m:
+        return None
+    n, u = int(m.group(1)), (m.group(2) or "G").upper()
+    if u == "G" and not 1 <= n <= 256:
+        return None
+    if u == "M" and not 512 <= n <= 262144:
+        return None
+    return "%d%s" % (n, u)
+
+
+def board_line(v):
+    """One line = … of [leaderboard] → a brick {kind, …}, or None."""
+    v = str(v or "").strip()
+    w = v.split(None, 1)
+    if not w:
+        return None
+    kind, rest = w[0].lower(), (w[1] if len(w) > 1 else "")
+    if kind == "text":
+        return {"kind": "text", "text": rest}
+    if kind in ("space", "online", "countdown", "address"):
+        return {"kind": kind}
+    if kind == "top":
+        p = rest.split()
+        if not p or p[0].lower() not in STATS:
+            return None
+        n = 3
+        if len(p) > 1 and p[1].isdigit():
+            n = max(1, min(10, int(p[1])))
+        return {"kind": "top", "stat": p[0].lower(), "count": n}
+    if kind == "mine":
+        p = rest.split()
+        if not p or p[0].lower() not in STATS:
+            return None
+        return {"kind": "mine", "stat": p[0].lower()}
+    return None
+
+
+def board_text(b):
+    k = b.get("kind")
+    if k == "text":
+        return "text " + str(b.get("text", ""))
+    if k == "top":
+        return "top %s %d" % (b.get("stat"), int(b.get("count") or 3))
+    if k == "mine":
+        return "mine %s" % b.get("stat")
+    return k
+
+
+def widgets(v):
+    out = []
+    for part in str(v or "").split(","):
+        p = part.split()
+        if not p or p[0].lower() not in WIDGETS:
+            continue
+        size = p[1].lower() if len(p) > 1 and p[1].lower() in ("s", "m", "l") else "m"
+        if p[0].lower() not in [w for w, _ in out]:
+            out.append((p[0].lower(), size))
+    return out
+
+
+def duration(v):
+    """10m, 30s, 1h, 90 → seconds (a bare number is minutes), or None."""
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*(s|sec|m|min|h|hr|d)?\s*", str(v or "").lower())
+    if not m:
+        return None
+    n = float(m.group(1))
+    u = m.group(2) or "m"
+    return int(n * {"s": 1, "sec": 1, "m": 60, "min": 60, "h": 3600, "hr": 3600, "d": 86400}[u])
+
+
+def clock(v):
+    """04:00 → (4, 0), or None."""
+    m = re.fullmatch(r"\s*(\d{1,2})[:.](\d{2})\s*", str(v or ""))
+    if not m:
+        return None
+    h, mi = int(m.group(1)), int(m.group(2))
+    if h > 23 or mi > 59:
+        return None
+    return h, mi
+
+
+def problems(c):
+    """What in a file is not understood – each one a short line for the panel."""
+    out = []
+    known = dict(SECTIONS)
+    for s in c.sec:
+        if s not in known:
+            out.append("[%s] is not a section Lotus knows" % s)
+    for k, v in c.section("world"):
+        if k not in WORLD:
+            out.append("[world] %s is not a setting Lotus knows" % k)
+        elif check_value(WORLD[k][1], v) is None:
+            out.append("[world] %s = %s is not a valid value" % (k, v))
+    m = c.get("server", "memory")
+    if m is not None and memory(m) is None:
+        out.append("[server] memory = %s – write it like 4G" % m)
+    for v in c.all("leaderboard", "line"):
+        if board_line(v) is None:
+            out.append("[leaderboard] line = %s is not a line Lotus knows" % v)
+    r = c.get("schedule", "restart")
+    if r and r.lower() not in ("off", "no") and clock(r) is None:
+        out.append("[schedule] restart = %s – write a time like 04:00, or off" % r)
+    return out
+
+
+# ── Presets ──────────────────────────────────────────────────
+
+def preset_dirs(root, home):
+    return [os.path.join(root, "data", "minecraft", "presets"), os.path.join(home, "presets")]
+
+
+def presets(root, home):
+    """The presets Lotus brings and the ones in ~/Minecraft/presets: [{id, name, text, mine}]."""
+    out = []
+    for i, d in enumerate(preset_dirs(root, home)):
+        try:
+            files = sorted(f for f in os.listdir(d) if f.endswith(".txt") and not f.startswith("."))
+        except OSError:
+            continue
+        for f in files:
+            p = os.path.join(d, f)
+            try:
+                with open(p, encoding="utf-8") as fh:
+                    text = fh.read(65536)
+            except (OSError, UnicodeDecodeError):
+                continue
+            c = Config.parse(text)
+            out.append({
+                "id": ("mine:" if i else "") + f[:-4],
+                "name": c.get("preset", "name") or f[:-4].replace("-", " ").title(),
+                "about": c.get("preset", "about", ""),
+                "icon": c.get("preset", "icon", "grass"),
+                "mine": bool(i),
+                "text": text,
+            })
+    return out

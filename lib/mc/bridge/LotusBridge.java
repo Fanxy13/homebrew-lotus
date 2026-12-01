@@ -1,8 +1,9 @@
-// lotus – a tiny Paper plugin that tells the control center (lib/mc/control.zsh) what the server
-// alone knows: each player's ping, world, health and game mode, and the TPS and tick time.
-// Every two seconds it writes plugins/LotusBridge/status.tsv – nothing else, no network, no commands.
-// Built on your Mac by lib/mc/bridge.zsh against the server's own API, so it fits every version;
-// what only newer versions have is asked for by name.
+// lotus – the Lotus plugin. This part tells the control center (lib/mc/control.zsh) what the server
+// alone knows: each player's ping, world, health and game mode, and the TPS and tick time – every two seconds
+// in plugins/LotusBridge/status.tsv. The web panel's part (Panel.java: the map, the leaderboard, titles, the
+// description in the server list) starts with it when it was built too. No network, only files.
+// Built by lib/mc/run.zsh against the server's own API, so it fits every version; what only newer versions
+// have is asked for by name. A server too old for Panel.java gets this part alone.
 package lotus.bridge;
 
 import java.io.IOException;
@@ -18,6 +19,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class LotusBridge extends JavaPlugin {
   private Path out;
   private Path tmp;
+  private Object panel;
 
   @Override
   public void onEnable() {
@@ -25,10 +27,27 @@ public final class LotusBridge extends JavaPlugin {
     out = getDataFolder().toPath().resolve("status.tsv");
     tmp = getDataFolder().toPath().resolve("status.tsv.part");
     Bukkit.getScheduler().runTaskTimer(this, this::snapshot, 20L, 40L);
+    // the web panel's part, when it is in this build (it says so itself; this part uses only the oldest API)
+    try {
+      Class<?> c = Class.forName("lotus.bridge.Panel");
+      panel = c.getConstructor(JavaPlugin.class).newInstance(this);
+      c.getMethod("start").invoke(panel);
+    } catch (ClassNotFoundException e) {
+      panel = null;
+    } catch (Throwable e) {
+      panel = null;
+      System.err.println("[LotusBridge] The web panel's part could not start: " + e);
+    }
   }
 
   @Override
   public void onDisable() {
+    if (panel != null) {
+      try {
+        panel.getClass().getMethod("stop").invoke(panel);
+      } catch (Throwable ignored) {
+      }
+    }
     try {
       Files.deleteIfExists(out);
     } catch (IOException ignored) {

@@ -1,0 +1,31 @@
+# Lotus preset – the format is explained in data/minecraft/README.md
+[preset]
+name = Cozy and peaceful
+about = Survival without monsters or fights – good for younger players
+icon = peaceful
+
+[server]
+type = paper
+memory = 3G
+
+[world]
+gamemode = survival
+difficulty = peaceful
+pvp = off
+whitelist = on
+max-players = 8
+
+[look]
+motd = <gradient:#43e97b:#38f9d7><b>Cozy</b></gradient> &7and peaceful
+motd2 = &8No monsters · no fights
+
+[leaderboard]
+show = on
+line = space
+line = top playtime 3
+line = space
+line = mine mined
+line = online
+
+[schedule]
+restart = off

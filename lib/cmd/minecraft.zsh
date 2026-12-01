@@ -1,11 +1,18 @@
 # lotus – Minecraft server setup assistant (/minecraft, /mc)
 # Server files come only from the official sources: Mojang (Vanilla) and PaperMC (Paper).
 # A server runs in the control center (lib/mc/control.zsh): /mc <name> opens it directly.
+# /mc web opens every server in the browser (lib/mc/web.zsh, lib/mc/web/panel.py); lotus mc mcp gives an AI its tools.
 
 typeset -g MC_HOME=${LOTUS_MC_HOME:-~/Minecraft}
 
 lotus_cmd_minecraft() {
   shift
+  # the web panel, its tools for an AI, Java for a version
+  case ${1:-} in
+    web|panel) shift; source $LOTUS_ROOT/lib/mc/web.zsh; lotus_mc_web "$@"; return ;;
+    mcp) source $LOTUS_ROOT/lib/mc/web.zsh; lotus_mc_mcp; return ;;
+    java) shift; source $LOTUS_ROOT/lib/mc/web.zsh; lotus_mc_java "$@"; return ;;
+  esac
   # /mc <name>: straight into that server's control center
   if [[ -n $1 && $1 == [A-Za-z0-9._\ -]## && $1 != *..* && -x $MC_HOME/$1/start.command ]]; then
     source $LOTUS_ROOT/lib/mc/control.zsh
@@ -13,12 +20,13 @@ lotus_cmd_minecraft() {
     return
   fi
   ui_header Minecraft "server assistant"
-  ui_choose "What do you want to do?" "Set up a new server" "Open a server – control center" "Port forwarding and firewall guide" "Delete a server" "Cancel" || return 0
+  ui_choose "What do you want to do?" "Set up a new server" "Open a server – control center" "Web panel – every server in the browser" "Port forwarding and firewall guide" "Delete a server" "Cancel" || return 0
   case $REPLY in
     1) lotus_mc_new ;;
     2) lotus_mc_start ;;
-    3) lotus_mc_guide ;;
-    4) lotus_mc_delete ;;
+    3) source $LOTUS_ROOT/lib/mc/web.zsh; lotus_mc_web ;;
+    4) lotus_mc_guide ;;
+    5) lotus_mc_delete ;;
   esac
 }
 
@@ -138,7 +146,7 @@ exec \"$java_home/bin/java\" -Xms$ram -Xmx$ram -jar server.jar nogui" >| $dir/st
   lotus_os_lan_ip; local lan=$REPLY
   ui_card "How to join" "THIS ${${${LOTUS_OS:#macos}:+COMPUTER}:-MAC}|localhost" "SAME NETWORK|${lan:-this computer's IP}:25565" "INTERNET|needs port forwarding (guide: /minecraft → 3)"
   ui_blank
-  ui_dim "Next time: /mc $name opens its control center."
+  ui_dim "Next time: /mc $name opens its control center – /mc web shows every server in the browser."
   ui_blank
   if ui_confirm "Start the server now?" y; then
     source $LOTUS_ROOT/lib/mc/control.zsh

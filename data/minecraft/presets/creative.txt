@@ -1,0 +1,31 @@
+# Lotus preset – the format is explained in data/minecraft/README.md
+[preset]
+name = Creative building
+about = Every block, no monsters, a flat world to build on
+icon = creative
+
+[server]
+type = paper
+memory = 4G
+
+[world]
+gamemode = creative
+force-gamemode = on
+difficulty = peaceful
+pvp = off
+world-type = flat
+structures = off
+spawn-protection = 0
+allow-flight = on
+command-blocks = on
+max-players = 20
+
+[look]
+motd = <gradient:#4facfe:#00f2fe><b>Creative</b></gradient> &7build anything
+motd2 = &8Flat world · every block
+
+[leaderboard]
+show = off
+
+[schedule]
+restart = off

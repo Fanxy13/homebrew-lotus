@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/lotus.css?v=3.4.2">
-  <link rel="stylesheet" href="css/pages.css?v=3.4.2">
-  <script src="js/lotus.js?v=3.4.2"></script>
+  <link rel="stylesheet" href="css/lotus.css?v=3.5.0">
+  <link rel="stylesheet" href="css/pages.css?v=3.5.0">
+  <script src="js/lotus.js?v=3.5.0"></script>
 </head>
 <body>
   <lotus-nav></lotus-nav>
@@ -22,7 +22,7 @@
     </header>
 
     <nav class="toc card">
-      <a href="#need">What you need</a><a href="#quick">The quick way</a><a href="#control">Control center</a><a href="#manual">Step by step</a>
+      <a href="#need">What you need</a><a href="#quick">The quick way</a><a href="#control">Control center</a><a href="#web">Web panel</a><a href="#manual">Step by step</a>
       <a href="#wifi">Play on the same Wi-Fi</a><a href="#firewall">Firewall</a><a href="#forward">Port forwarding</a>
       <a href="#safe">Stay safe</a><a href="#trouble">Troubleshooting</a>
     </nav>
@@ -59,8 +59,34 @@
       <div class="card"><h3>Plugins</h3><p class="muted">On a Paper server: search Modrinth – it lists only plugins for your server's version, the most downloaded first – and install with <kbd>Enter</kbd>. Required plugins come along, every file is checked against its SHA-512. Your own <code>.jar</code>: press <kbd>d</kbd> and drag it into the window. <kbd>x</kbd> removes one.</p></div>
       <div class="card"><h3>Delete a server</h3><p class="muted">Settings → <em>Delete server</em>, or <code>/minecraft</code> → <em>Delete a server</em>. You type the server's name to be sure; a running server is stopped first, then its folder – world, plugins, settings, log – goes to the Trash (on Windows: the Recycle Bin), where you can still get it back until you empty it.</p></div>
     </div>
-    <p class="muted">Ping and TPS: only the server knows them. For Paper servers Lotus builds a tiny plugin, LotusBridge, on your computer (it writes one file with the numbers, nothing else). Vanilla servers do not tell them. Keys: <kbd>s</kbd> stop or start, <kbd>r</kbd> restart, <kbd>o</kbd> open the folder, <kbd>q</kbd> leave. While the server runs, your computer stays awake (the display may still sleep).</p>
+    <p class="muted">Ping and TPS: only the server knows them. For Paper servers Lotus builds a small plugin, LotusBridge, on your computer (it writes files with the numbers into its own folder – no network; the web panel uses it for more). Vanilla servers do not tell them. Keys: <kbd>s</kbd> stop or start, <kbd>r</kbd> restart, <kbd>o</kbd> open the folder, <kbd>q</kbd> leave. While the server runs, your computer stays awake (the display may still sleep).</p>
     <p class="muted">On Windows the server runs in a hidden PowerShell of its own, so closing the terminal does not stop it, and <code>start.cmd</code> in its folder runs it in a window of its own (stop it there by typing <code>stop</code>).</p>
+
+    <h2 class="section" id="web">The web panel</h2>
+    <p>Every server of yours in the browser, with buttons and sliders instead of commands – on a Mac or Linux:</p>
+    <div class="codeblock"><code><span class="dollar">$</span> /mc web</code><button class="copy" data-copy="/mc web" aria-label="Copy"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="3"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+    <p class="muted">It opens in your browser, in the colors of your Lotus theme, and keeps running in the background when you close the tab – planned restarts need it. <code>/mc web stop</code> ends it. The first time, with no server yet, it starts with the setup.</p>
+    <div class="grid">
+      <div class="card"><h3>Home</h3><p class="muted">Tiles like the widgets of a phone: the server's power button, players with their heads, TPS, memory and CPU as rings, a chart over an hour, a day or a week, the map, the console, the address to join, the next restart. <em>Edit</em> makes them wiggle – drag them, give them a size, add and remove them.</p></div>
+      <div class="card"><h3>Players and map</h3><p class="muted">Who is online with hearts, place and ping; game mode, operator, kick, ban and a message with one click. The whitelist, operators and bans by name – while the server runs and while it is stopped. A live map of the world with everyone's head where they stand.</p></div>
+      <div class="card"><h3>Console</h3><p class="muted">The server's console in the browser, colored, with a line to type commands (<kbd>↑</kbd> brings earlier ones back), quick buttons for day, night and weather, and a filter for chat or problems.</p></div>
+      <div class="card"><h3>Plugins and mods</h3><p class="muted">A marketplace from Modrinth with only what fits your server – plugins for Paper, mods for Fabric. Add a few, and they wait, already downloaded and checked, until you install them all with one restart – now, or in five minutes with a countdown. Or drop your own <code>.jar</code> on the page.</p></div>
+      <div class="card"><h3>Leaderboard</h3><p class="muted">The scoreboard at the side of every player's screen, built from bricks you drag in: top lists (kills, deaths, playtime, blocks mined, money with a Vault economy …), each player's own numbers, text in any color, players online and the restart countdown.</p></div>
+      <div class="card"><h3>Look</h3><p class="muted">The icon and the two lines under your server's name in the multiplayer list, previewed the way Minecraft draws them: the 16 colors or any color, gradients, rainbow, bold and the rest, and fonts like ꜱᴍᴀʟʟ ᴄᴀᴘꜱ. Any picture becomes the 64 × 64 icon. With Paper, the list shows the change at once.</p></div>
+      <div class="card"><h3>Timer and announcements</h3><p class="muted">Plan a restart, an update or a stop – or one every day. The players see a countdown in the leaderboard, warnings in the chat and the last five seconds as big numbers in the middle of the screen. Announcements are big text there too, once or again and again.</p></div>
+      <div class="card"><h3>Settings</h3><p class="muted">Difficulty, game mode, PvP, players, view distance, memory and the rest as switches and sliders. Each says whether it counts at once or from the next restart.</p></div>
+      <div class="card"><h3>Setup and presets</h3><p class="muted">A new server step by step – or from a preset (survival with friends, creative, hardcore, PvP, cozy and peaceful), or quickly with the rest left for later. You read and accept the Minecraft EULA yourself.</p></div>
+    </div>
+    <h3 style="margin-top:30px">lotus.txt – everything in one text file</h3>
+    <p class="muted">Every server has a <code>lotus.txt</code> in its folder with all of its settings: the game, the look, the players, plugins to install, the leaderboard, restarts, announcements and the dashboard. Change it in the panel or in any editor – the panel picks it up. A preset is the same kind of file: put yours into <code>~/Minecraft/presets</code>, or share it. <a href="https://github.com/Fanxy13/homebrew-lotus/blob/main/data/minecraft/README.md">Every key, explained</a>.</p>
+    <h3 style="margin-top:30px">The Lotus plugin</h3>
+    <p class="muted">On Paper servers, the plugin Lotus builds on your computer (LotusBridge) also draws the map, the leaderboard, titles and the server list's look. It only reads and writes files in its own folder – no network.</p>
+    <h3 style="margin-top:30px">Connect an AI</h3>
+    <p class="muted">The panel has tools for AI programs over MCP: starting and stopping, the console, players, settings, plugins, restarts, announcements, the leaderboard and <code>lotus.txt</code>. For Claude Code:</p>
+    <div class="codeblock"><code><span class="dollar">$</span> claude mcp add lotus-minecraft -- lotus mc mcp</code><button class="copy" data-copy="claude mcp add lotus-minecraft -- lotus mc mcp" aria-label="Copy"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="3"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+    <p class="muted">The panel's AI page has the settings for other apps. Lotus' own AI (<code>/ai</code>) knows your servers too.</p>
+    <h3 style="margin-top:30px">Safe by default</h3>
+    <p class="muted">The panel answers this computer only (127.0.0.1) and only the names of this computer. The link <code>/mc web</code> opens signs your browser in with a key only you can read; every change needs that key, so no other website can send one. <code>/mc web --lan</code> lets phones and computers in your Wi-Fi open it too – with the same key.</p>
 
     <h2 class="section" id="manual">Step by step, without Lotus</h2>
     <ol class="steps">
