@@ -12,6 +12,8 @@ function Import-LotusFeatures {
         $script:FeatureRow[$f[0]] = $f
         if ($f.Count -gt 2) { foreach ($c in ($f[2] -split '\s+')) { if ($c) { $script:FeatureOf[$c] = $f[0] } } }
     }
+    # /convert is the list of every converter on macOS and Linux (core); here it is still the video converter of Video Downloads
+    $script:FeatureOf['convert'] = 'media'
     $script:FeatureIds = $ids.ToArray()
 }
 

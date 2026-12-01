@@ -788,7 +788,8 @@ _pet_rank() {
     öffnen open ouvrir open abrir open suchen search chercher search buscar search herunterladen download télécharger download
     descargar download installieren install installer install instalar install einstellungen settings réglages settings ajustes settings
     farbe theme couleur theme color theme haustier pet animal pet mascota pet füttern feed nourrir feed alimentar feed
-    zwischenablage clipboard presse-papiers clipboard portapapeles clipboard ki ai ia ai abkürzung shortcut raccourci shortcut atajo shortcut)
+    zwischenablage clipboard presse-papiers clipboard portapapeles clipboard ki ai ia ai abkürzung shortcut raccourci shortcut atajo shortcut
+    umwandeln convert konvertieren convert convertir convert bearbeiten edit modifier edit editar edit)
   local -a words=() scores=()
   for w in ${(s: :)${q//[^[:alnum:]-]/ }}; do
     (( ${#w} >= 3 )) || continue

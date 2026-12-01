@@ -148,6 +148,7 @@ Everything from 2.0 and 2.1 stays, and your settings carry over (also from 2.2 t
 | Audio | `/np`, `/play`, `/pause`, `/skip`, `/back` | What is playing, play, pause, next, previous |
 | | `/repeat`, `/mute`, `/vu`, `/vd` | Repeat, mute, volume up and down |
 | Media | `/lotus visual` | Audio visualizer with 8 modes (space: next mode, `q`: quit) |
+| | `/convert` | Every converter and editor of Lotus in one list – a video as MP3 or MP4, one chapter, pictures to JPEG, PNG, HEIC …, the image editor, Remove BG, web pages as Word or PDF. Pick one; a link goes straight to `/yt convert`, a file or folder to the one you pick (macOS) |
 | | `/yt convert <link>` | Save MP3 or MP4 (resolution, frame rate) to `~/Downloads/Lotus` – all of it or one chapter, cut exactly where it starts and ends; the lotus blooms while it downloads. On Windows: `/convert <link>`, the whole video |
 | | `/yt chapter <link>` | Straight to the list of the video's chapters – pick one |
 | Device tools | `/ios`, `/ios devices` | AirCard, Nugget, Sideloadly, Dopamine with compatibility checks |
@@ -191,6 +192,7 @@ and the website all read the same file.
 /ai command list the 5 biggest files here
 lotus shortcut add tube "https://www.youtube.com/results?search_query={q}"
 /tube lofi                     # your own shortcut
+/convert                       # every converter of Lotus in one list
 /yt convert https://example.com/video   # then pick MP3 or MP4 – all of it or one chapter
 /bg remove ~/Pictures/portrait.jpg   # → ~/Pictures/Lotus/Background Removed/portrait_no_bg.png
 ```

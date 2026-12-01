@@ -287,3 +287,12 @@ the texts said "macOS user" on Linux.
   shortcut named like a command that is not on Windows still runs.
 - Run for real on this Mac (CC-BY video with 5 chapters): MP3 and 1080p MP4 of a 69 s chapter, both 69.000 s; ctrl-c leaves nothing behind.
   Not run: Linux with real yt-dlp (its tests use stand-ins); a chapter on Windows (there is none).
+
+### 2026-12-01 – `/convert`: every converter in one list (3.4.2)
+- The owner asked for `/convert` to list everything that converts or edits pictures and videos – again for the Mac only.
+  `LOTUS_CONVERTERS` in `lib/cmd/convert.zsh` (command, name, what it does, feature, what it takes); `_convert_tools` filters by
+  feature (Remove BG: macOS only) and by what was given (a link → `/yt convert`; a file or folder → only the tools that take it, and
+  it is handed on with `exec lotus <command> …`). `/convert` is core in `data/features.tsv`.
+- Windows: `Features.ps1` maps `convert` back to `media`, and `RowsNotHere` hides the Mac's `/convert` row (usage `/convert`) –
+  the hidden `/convert <link>` row is still shown there (`RowsOnlyHere`).
+- Run for real: the list at 80 columns, then a chapter picked through it (24.000 s). Not run: the Windows Pester tests (CI).

@@ -59,6 +59,7 @@ AI	-	ai login	lotus ai login	Connect Claude: opens the key page, paste the key o
 AI	-	ai key	lotus ai key openai	Save a key for an OpenAI-compatible API in the Keychain	lotus ai key openai	0
 Device tools	/ios	ios	/ios	iOS tools: AirCard, Nugget, Sideloadly, Dopamine	/ios	0
 Device tools	-	ios devices	/ios devices	Show connected iPhones and iPads	/ios devices	0
+Media	/convert	convert	/convert	Every converter and editor of Lotus in one list: videos, pictures, backgrounds, web pages – pick one	/convert	0
 Media	/yt	yt	/yt convert <link>	Save a video as MP3 or MP4 with yt-dlp – all of it, or one of its chapters	/yt convert https://youtube.com/watch?v=…	0
 Media	-	yt chapter	/yt chapter <link>	Save one chapter of a video: pick it from the list, it is cut exactly where it starts and ends	/yt chapter https://youtube.com/watch?v=…	0
 Media	/convert	convert	/convert <link>	Save a video as MP3 or MP4 with yt-dlp	/convert https://youtube.com/watch?v=…	1
