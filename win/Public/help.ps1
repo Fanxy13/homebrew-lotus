@@ -39,6 +39,9 @@ $script:AiNotHere = @('ai local', 'ai local restart', 'ai server', 'ai server po
 
 # Rows of data/commands.tsv for what is not on Windows yet, by command or by usage (none now: the image editor is here)
 $script:RowsNotHere = @()
+# Rows that macOS and Linux hide but Windows shows: /convert is /yt convert there since 3.4.1 (with one chapter of a
+# video), which is not on Windows yet – here /convert stays the command
+$script:RowsOnlyHere = @('convert')
 
 # Words of data/commands.tsv (written for macOS and Linux) in the words of Windows, in this order
 $script:CommandWordsHere = @(
@@ -55,6 +58,7 @@ function script:Get-LotusCommandsHere {
             if ($script:Modules.TryGetValue($first, [ref]$module) -and -not (Test-Path -LiteralPath (Join-Path $script:LotusModuleRoot "Public/$module.ps1"))) { continue }
             if ($script:AiNotHere -ccontains $c.Command) { continue }
             if ($script:RowsNotHere -ccontains $c.Command -or $script:RowsNotHere -ccontains $c.Usage) { continue }
+            if ($script:RowsOnlyHere -ccontains $c.Command) { $c.Hidden = $false }
             foreach ($p in $script:CommandWordsHere) {
                 $c.Category = $c.Category.Replace($p[0], $p[1]); $c.Description = $c.Description.Replace($p[0], $p[1])
             }

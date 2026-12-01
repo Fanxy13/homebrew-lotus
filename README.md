@@ -148,7 +148,8 @@ Everything from 2.0 and 2.1 stays, and your settings carry over (also from 2.2 t
 | Audio | `/np`, `/play`, `/pause`, `/skip`, `/back` | What is playing, play, pause, next, previous |
 | | `/repeat`, `/mute`, `/vu`, `/vd` | Repeat, mute, volume up and down |
 | Media | `/lotus visual` | Audio visualizer with 8 modes (space: next mode, `q`: quit) |
-| | `/convert <link>` | Save MP3 or MP4 (resolution, frame rate) to `~/Downloads/Lotus` – the lotus blooms while it downloads |
+| | `/yt convert <link>` | Save MP3 or MP4 (resolution, frame rate) to `~/Downloads/Lotus` – all of it or one chapter, cut exactly where it starts and ends; the lotus blooms while it downloads. On Windows: `/convert <link>`, the whole video |
+| | `/yt chapter <link>` | Straight to the list of the video's chapters – pick one |
 | Device tools | `/ios`, `/ios devices` | AirCard, Nugget, Sideloadly, Dopamine with compatibility checks |
 | Minecraft | `/minecraft`, `/mc <server>` | Create a server, its control center (players, ping, plugins, log), delete a server, port forwarding guide |
 | Chat | `/meshchat`, `/meshchat demo` | One chat with everyone nearby over Bluetooth – no internet, no server; every Mac in the chat passes messages on (macOS) · `doctor`, `history`, `nick`, `relay` |
@@ -171,7 +172,7 @@ Everything from 2.0 and 2.1 stays, and your settings carry over (also from 2.2 t
 | | `/zetamac`, `/zetamac 60 hard` | Math game like Zetamac – every right answer feeds your pets |
 | | `/help`, `/help all` | Your pet helps you find a command · every command |
 | | `lotus pets add` | Add your own kind of pet from the website prompt (reads the clipboard) |
-| Shortcuts | `lotus shortcut add yt https://youtube.com` | Your own `/yt`, `/work`, `/gh` … |
+| Shortcuts | `lotus shortcut add tube https://youtube.com` | Your own `/tube`, `/work`, `/gh` … |
 | Features | `lotus features`, `lotus features minecraft off` | Turn parts of Lotus on or off |
 | Diagnostics | `/lotus log`, `/lotus log level debug` | What Lotus did, with filters and search · how much is logged |
 | | `lotus -V <command>` | Print every log line while a command runs |
@@ -188,9 +189,9 @@ and the website all read the same file.
 /install                       # browse categories
 /web reddit macos              # search reddit
 /ai command list the 5 biggest files here
-lotus shortcut add yt "https://www.youtube.com/results?search_query={q}"
-/yt lofi                       # your own shortcut
-/convert https://example.com/video   # then pick MP3 or MP4
+lotus shortcut add tube "https://www.youtube.com/results?search_query={q}"
+/tube lofi                     # your own shortcut
+/yt convert https://example.com/video   # then pick MP3 or MP4 – all of it or one chapter
 /bg remove ~/Pictures/portrait.jpg   # → ~/Pictures/Lotus/Background Removed/portrait_no_bg.png
 ```
 
@@ -586,7 +587,7 @@ is written as `~`. Normal level writes errors, warnings and important events; `d
 - The web chat (`/ai server`) listens on 127.0.0.1 only and never starts unless you start it. The browser signs in with an access key (`~/.local/state/lotus/ai-server.key`, only you can read it); the server answers only to its own address, checks a per-page token and the origin of every change, and never sends API keys to the browser. Commands from the web follow the same permissions as in the terminal – dangerous ones always ask, `sudo` never runs – and the port and other devices can only be changed in the terminal. Conversations are kept in `~/.local/state/lotus/ai-chats`, readable only by you. `/ai stats` answers the web chat's questions with the access key in a header, only from this Mac, and can do nothing but answer or stop; the statistics (`ai-stats.tsv`) keep counts and times, never what was said.
 - Links, package names, city names and shortcut names are validated; shortcuts cannot run shell commands.
 - Plugins (`lotus plugin`) show what they may do before they are installed and need a yes. Limited plugins run in a macOS sandbox (only their own folders, no internet unless they ask for it, no keychain, no Apple Events, a clean environment without API keys); full ones run with your rights and must be allowed again after any change to their files. What you allowed is kept in `~/.config/lotus/plugins.tsv`.
-- `/convert` is meant for content you have the right to download. It does not bypass DRM or paywalls.
+- `/yt convert` is meant for content you have the right to download. It does not bypass DRM or paywalls.
 - `/ios` only downloads official releases and checks compatibility before it does.
 - Remove BG runs on your computer only. Images are never uploaded; models come from their official
   sources, pinned and checked with SHA-256, and are downloaded only after a yes.

@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.4.1 – /yt convert, and one chapter of a video
+
+`/convert` is called `/yt convert` now, and it can save just one chapter of a video. This is for the Mac – Linux runs the same code; Windows keeps `/convert` as it was.
+
+- **`/yt convert <link>`** saves a video as MP3 or MP4, as `/convert` did. When the video has chapters, it asks after its first look: **all of it, or one chapter** – then the list of the chapters, each with where it starts and ends and how long it is. **`/yt chapter <link>`** goes straight to that list; for a video without chapters it says so and offers all of it.
+- **Only that part is downloaded, and it is cut exactly where the chapter starts and ends.** yt-dlp hands the part to ffmpeg (`--download-sections`) with `--force-keyframes-at-cuts` – without it, a chapter started up to ten seconds early (a 29-second test chapter came out as 39 seconds). For an MP4 the chapter's picture is made again (H.264 and AAC, which takes a moment – the screen says so); an MP3 is made from the sound as before.
+- **The lotus blooms with ffmpeg's real progress**: ffmpeg's `-progress` comes along on yt-dlp's output, so the bar shows how far into the chapter it is ("0:34 of 1:09") and the size it is heading for. The screen names the chapter ("chapter 3 of 5: …") and its length.
+- The file is named after the video and the chapter – `Title – Chapter.mp3` – with what a file system may not have written the way yt-dlp writes it in titles (`/` → `⧸`, `:` → `：`, `?` → `？`), the chapter's part at most 80 bytes.
+- `/yt` alone and `/yt help` show what it can do; `/yt <link>` is `/yt convert <link>`. **`/convert` still works** and says its new name.
+- **Your own `/yt`**: until now the name was free, and the README's example of a shortcut was one called `yt` (`/yt lofi` searched YouTube). Lotus' `/yt` hands every word it does not know to that shortcut, so `/yt lofi` still searches; `convert`, `chapter` and `help` are Lotus' own. A new shortcut cannot be called `yt` any more – the examples of the README and the website are called `tube` now.
+- Stopped with ctrl-c, a chapter cannot be continued (ffmpeg starts it again): what it wrote is removed and the screen says that it starts again – a whole video still goes on where it stopped. Stopping ends everything the download started, also the Python of yt-dlp's own build and its ffmpeg.
+- Smaller: a "no" to "Show it in Finder?" after a download that worked ended the command with status 1 – it is 0 now. `lotus doctor` names `/yt convert`.
+- Windows: `/convert` stays as it was and stays in the cheatsheet; `/yt` says that it is not on Windows yet and points to `/convert`, and a shortcut called `yt` keeps working there too.
+- Tests: `tests/test-convert.zsh` (92 checks, 55 new) – the chapters as yt-dlp prints them (titles with quotes, colons and slashes; numbers that do not add up), times and file names, the whole command with its questions answered (all of it, one chapter as MP3 and as MP4, `/yt chapter` with and without chapters, `/convert`), ffmpeg's progress on the screen, what a stopped chapter leaves, `/yt help`, a word `/yt` does not know, and a shortcut called `yt`. Run for real on a Mac with a short video under Creative Commons Attribution that has five chapters: chapter 3 (0:20–1:29) as MP3 and as 1080p MP4 – both exactly 69.000 seconds –, the whole video through `/convert`, and a chapter stopped with ctrl-c. Windows (Pester, on GitHub's Windows machines): the cheatsheet with `/convert` and without `/yt`, `/yt` there, and a shortcut called `yt`.
+
 ## 3.4.0 – Folder icons
 
 One new command, `/icons`: it changes the icon of the folders on your Desktop, on macOS, Linux and Windows. The commands and the screens are tested on every system; the system's own part – what a Mac and Windows do with the picture – was run for real on GitHub's Macs and Windows machines; what is still unchecked is in the last bullet.

@@ -89,7 +89,7 @@ PowerShell 7 implementation · *platform layer* = a `lotus_os_*` function with o
 | `/repeat` | AppleScript, Spotify and Music only | MPRIS `LoopStatus` property | n/a for most players – says so; Spotify has no public local control on Windows | | planned / planned |
 | `/mute` `/vu` `/vd` | `osascript` volume settings | `wpctl` (PipeWire), `pactl` (PulseAudio), `amixer` (ALSA) – first one found | Core Audio endpoint volume through a small C# type (`Add-Type`) | the volume bar | planned / planned |
 | Visualizer (8 modes) | simulated motion that follows play state (macOS gives no audio levels) | same simulation (zsh) | PS7 port | `lib/cmd/visual.zsh` logic | planned / planned |
-| `/convert` (YouTube to MP3/MP4) | yt-dlp + ffmpeg, own yt-dlp copy (`yt-dlp_macos`) | yt-dlp + ffmpeg from the package manager; own copy `yt-dlp_linux` / `_linux_aarch64` (checksum checked) | yt-dlp + ffmpeg from winget; own copy `yt-dlp.exe` | the pipeline, progress parsing | planned / planned |
+| `/yt convert` (YouTube to MP3/MP4, all of it or one chapter) | yt-dlp + ffmpeg, own yt-dlp copy (`yt-dlp_macos`) | yt-dlp + ffmpeg from the package manager; own copy `yt-dlp_linux` / `_linux_aarch64` (checksum checked) | yt-dlp + ffmpeg from winget; own copy `yt-dlp.exe`; `/convert`, the whole video (no `/yt`, no chapters yet) | the pipeline, progress parsing | planned / planned |
 | Blooming progress screen | `lib/bg/progress.zsh` | same | PS7 port | `data/bloom.txt` | planned / planned |
 
 ## 6. Image tools

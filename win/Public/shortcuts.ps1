@@ -1,4 +1,4 @@
-﻿# Your own commands: lotus shortcut add yt https://youtube.com → /yt – a port of lib/cmd/shortcuts.zsh. Stored in
+﻿# Your own commands: lotus shortcut add tube https://youtube.com → /tube – a port of lib/cmd/shortcuts.zsh. Stored in
 # settings.zsh as LOTUS_SHORTCUTS[name]="type|target|on/off". Types: url (with {q} for search words), app, path (a
 # folder or file), lotus (a Lotus command). Shell commands are deliberately not possible.
 
@@ -99,7 +99,7 @@ function script:Set-LotusShortcutState {
 function script:Show-LotusShortcutsList {
     Write-LotusHeader 'Shortcuts' "$($script:Shortcuts.Count) saved"
     if (-not $script:Shortcuts.Count) {
-        Write-LotusDim 'None yet. Example: lotus shortcut add yt https://youtube.com'
+        Write-LotusDim 'None yet. Example: lotus shortcut add tube https://youtube.com'
         Write-LotusBlank
         return (St 0)
     }
