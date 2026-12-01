@@ -1,0 +1,41 @@
+# Lotus preset – the format is explained in data/minecraft/README.md
+[preset]
+name = PvP arena
+about = Fight each other – kills and deaths on the board
+icon = pvp
+
+[server]
+type = paper
+memory = 4G
+
+[world]
+gamemode = survival
+difficulty = normal
+pvp = on
+max-players = 30
+spawn-protection = 0
+view-distance = 8
+
+[look]
+motd = <gradient:#ff6b6b:#ff8ab4><b>PvP</b></gradient> &7arena
+motd2 = &8Who is the best?
+
+[leaderboard]
+show = on
+title = <gradient:#ff6b6b:#ffd27a><b>Arena</b></gradient>
+line = space
+line = top kills 5
+line = space
+line = mine kills
+line = mine deaths
+line = mine kd
+line = online
+line = countdown
+
+[announcements]
+every = 20m
+message = <gradient:#ff6b6b:#ffd27a>Fight!</gradient> | &7The top 5 are on the board
+message = &6Be fair | &7No hacks, no spawn killing
+
+[schedule]
+restart = 06:00

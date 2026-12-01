@@ -38,8 +38,8 @@ function script:Test-LotusCommandOn {
 $script:AiNotHere = @('ai local', 'ai local restart', 'ai server', 'ai server port', 'ai stats')
 
 # Rows of data/commands.tsv for what is not on Windows yet, by command or by usage: /convert as the list of every
-# converter (macOS and Linux, 3.4.2)
-$script:RowsNotHere = @('/convert')
+# converter (macOS and Linux, 3.4.2), the Minecraft web panel with its MCP tools and lotus mc java (3.5.0)
+$script:RowsNotHere = @('/convert', '/mc web [--lan|stop]', 'lotus mc mcp', 'lotus mc java [major]')
 # Rows that macOS and Linux hide but Windows shows: there /yt convert saves a video (3.4.1, with one chapter of it),
 # which is not on Windows yet – here /convert <link> stays the command
 $script:RowsOnlyHere = @('convert')

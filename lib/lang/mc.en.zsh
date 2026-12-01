@@ -94,4 +94,13 @@ LOTUS_L+=(
   mc_del_busy_win 'Something of the server still runs – stop it (or close the window of its start.cmd), then delete again.'
   mc_del_nomove_win 'It could not be moved to the Recycle Bin – nothing was deleted.'
   mc_del_norecycle_win 'This system has no Recycle Bin Lotus can use – delete the folder yourself.'
+  # the web panel (lib/mc/web.zsh)
+  mcw_python 'The web panel needs Python 3'  mcw_python_linux 'Install python3 with your package manager'
+  mcw_starting 'Starting the web panel …'  mcw_failed 'The web panel did not start – its log says why:'
+  mcw_open 'The web panel is open in your browser: %s'  mcw_lan 'Phones and computers in your Wi-Fi: %s (the full link signs in)'
+  mcw_keeps 'It keeps running in the background – planned restarts need it. /mc web stop ends it.'
+  mcw_stopped 'The web panel is stopped'  mcw_not_running 'The web panel is not running – /mc web starts it'
+  mcw_running 'The web panel runs: %s'
+  mcw_h_open 'every server in the browser'  mcw_h_lan 'the same, also for phones in your Wi-Fi'
+  mcw_h_stop 'stops the web panel'  mcw_h_mcp 'its tools for an AI (MCP) – claude mcp add lotus-minecraft -- lotus mc mcp'
 )

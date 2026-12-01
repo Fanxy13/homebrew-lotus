@@ -1,6 +1,6 @@
 name: LotusBridge
-version: '1'
+version: '2'
 main: lotus.bridge.LotusBridge
 api-version: '1.13'
 author: Lotus
-description: Shares ping, TPS and players with the Lotus control center – writes one file, nothing else
+description: Lotus – ping, TPS and players for the control center; the map, leaderboard, titles and server list for the web panel. Files only, no network

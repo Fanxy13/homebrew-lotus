@@ -345,3 +345,72 @@ _ait_minecraft_start() {
   print -r -- "$name could not be started."
   return 1
 }
+
+# ── The Minecraft web panel (lib/mc/web/panel.py): these tools use its API, so they do what its buttons do ──
+
+# GET or POST to the panel (started when it does not run) → its answer on stdout
+_ait_mc_api() {   # <GET|POST> <path> [json]
+  source $LOTUS_ROOT/lib/mc/web.zsh
+  _mcweb_ensure >/dev/null 2>&1 || { print -r -- "The Minecraft web panel could not start."; return 1 }
+  local key=$(<$MCW_STATE/key)
+  if [[ $1 == GET ]]; then curl -s -m 30 -H "X-Lotus-Key: $key" "http://127.0.0.1:$MCW_PORT$2"
+  else curl -s -m 60 -H "X-Lotus-Key: $key" -H "Content-Type: application/json" -X $1 --data-binary "$3" "http://127.0.0.1:$MCW_PORT$2"; fi
+}
+
+_ait_mc_server() {   # <name> → REPLY: its name for an address
+  [[ $1 == [A-Za-z0-9._\ -]## && $1 != *..* && -x ${LOTUS_MC_HOME:-~/Minecraft}/$1/start.command ]] ||
+    { print -r -- "There is no server \"$1\". minecraft_servers lists them."; return 2 }
+  lotus_urlencode "$1"
+}
+
+_ait_minecraft_status() {
+  _ait_mc_server "$1" || return
+  local j
+  j=$(_ait_mc_api GET /api/servers/$REPLY) || { print -r -- $j; return 1 }
+  print -r -- $j | lotus_jq -r '"\(.name): \(.state) · \(.type) \(.version) · \(.players)/\(.max) players"
+    + (if (.online | length) > 0 then " (" + ([.online[].name] | join(", ")) + ")" else "" end)
+    + (if .tps then " · TPS \(.tps)" else "" end) + (if .ram > 0 then " · \(.ram) MB memory" else "" end)
+    + (if .countdown then " · \(.countdown.label) planned" else "" end)' 2>/dev/null || print -r -- "The panel did not answer."
+}
+
+_ait_minecraft_command() {
+  local cmd=$2
+  _ait_mc_server "$1" || return
+  local id=$REPLY
+  [[ -n ${cmd// } && ${#cmd} -le 300 && $cmd != *[[:cntrl:]]* ]] || { print -r -- "That is not a command."; return 2 }
+  _ait_json "${cmd#/}"
+  local r=$(_ait_mc_api POST /api/servers/$id/console "{\"command\":$REPLY}")
+  [[ $r == *'"ok"'* ]] || { print -r -- "The command was not sent – is $1 running, and was it started from Lotus?"; return 1 }
+  sleep 1
+  print -r -- "Sent: /${cmd#/} – the newest lines of the console:"
+  _ait_mc_api GET "/api/servers/$id/console?since=0" | lotus_jq -r '.lines[-6:][].t' 2>/dev/null
+}
+
+_ait_minecraft_announce() {
+  local text=$2
+  _ait_mc_server "$1" || return
+  local id=$REPLY
+  _ait_text_ok "$text" || { print -r -- "The text is empty or too long."; return 2 }
+  _ait_json "$text"
+  local r=$(_ait_mc_api POST /api/servers/$id/announce "{\"title\":$REPLY}")
+  [[ $r == *'"ok"'* ]] || { print -r -- "It was not shown – is $1 running?"; return 1 }
+  print -r -- "Every player on $1 sees it in the middle of the screen now."
+}
+
+_ait_minecraft_restart() {
+  local mins=$2
+  _ait_mc_server "$1" || return
+  local id=$REPLY
+  [[ $mins == <1-1440> ]] || { print -r -- "The minutes have to be a number from 1 to 1440."; return 2 }
+  local r=$(_ait_mc_api POST /api/servers/$id/schedule "{\"action\":\"plan\",\"what\":\"restart\",\"minutes\":$mins}")
+  [[ $r == *'"id"'* ]] || { print -r -- "The restart was not planned."; return 1 }
+  print -r -- "$1 restarts in $mins minutes. The players see a countdown, warnings in the chat and the last five seconds as big numbers."
+}
+
+_ait_minecraft_panel() {
+  source $LOTUS_ROOT/lib/mc/web.zsh
+  _mcweb_ensure >/dev/null 2>&1 || { print -r -- "The Minecraft web panel could not start."; return 1 }
+  _mcweb_url
+  lotus_os_open "$REPLY" >/dev/null 2>&1
+  print -r -- "The Minecraft web panel is open in the browser (http://127.0.0.1:$MCW_PORT): every server's dashboard, players, map, console, plugins, leaderboard, restarts and look."
+}

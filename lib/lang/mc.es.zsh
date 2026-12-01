@@ -94,4 +94,13 @@ LOTUS_L+=(
   mc_del_busy_win 'Algo del servidor sigue en marcha – detenlo (o cierra la ventana de su start.cmd) y vuelve a borrar.'
   mc_del_nomove_win 'No se pudo mover a la papelera de reciclaje – no se borró nada.'
   mc_del_norecycle_win 'Este sistema no tiene una papelera que Lotus pueda usar – borra la carpeta tú mismo.'
+  # el panel web (lib/mc/web.zsh)
+  mcw_python 'El panel web necesita Python 3'  mcw_python_linux 'Instala python3 con tu gestor de paquetes'
+  mcw_starting 'Iniciando el panel web …'  mcw_failed 'El panel web no se inició – su registro dice por qué:'
+  mcw_open 'El panel web está abierto en tu navegador: %s'  mcw_lan 'Móviles y ordenadores de tu wifi: %s (el enlace completo inicia sesión)'
+  mcw_keeps 'Sigue en segundo plano – los reinicios planificados lo necesitan. /mc web stop lo termina.'
+  mcw_stopped 'El panel web está detenido'  mcw_not_running 'El panel web no está en marcha – /mc web lo inicia'
+  mcw_running 'El panel web está en marcha: %s'
+  mcw_h_open 'todos los servidores en el navegador'  mcw_h_lan 'lo mismo, también para móviles de tu wifi'
+  mcw_h_stop 'detiene el panel web'  mcw_h_mcp 'sus herramientas para una IA (MCP) – claude mcp add lotus-minecraft -- lotus mc mcp'
 )

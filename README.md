@@ -152,7 +152,7 @@ Everything from 2.0 and 2.1 stays, and your settings carry over (also from 2.2 t
 | | `/yt convert <link>` | Save MP3 or MP4 (resolution, frame rate) to `~/Downloads/Lotus` – all of it or one chapter, cut exactly where it starts and ends; the lotus blooms while it downloads. On Windows: `/convert <link>`, the whole video |
 | | `/yt chapter <link>` | Straight to the list of the video's chapters – pick one |
 | Device tools | `/ios`, `/ios devices` | AirCard, Nugget, Sideloadly, Dopamine with compatibility checks |
-| Minecraft | `/minecraft`, `/mc <server>` | Create a server, its control center (players, ping, plugins, log), delete a server, port forwarding guide |
+| Minecraft | `/minecraft`, `/mc <server>`, `/mc web` | Create a server, its control center (players, ping, plugins, log), delete a server, port forwarding guide – and a web panel for every server: dashboard, players, live map, console, plugins from Modrinth, leaderboard, restarts with a countdown, the server list's look, presets, tools for an AI (`lotus mc mcp`) |
 | Chat | `/meshchat`, `/meshchat demo` | One chat with everyone nearby over Bluetooth – no internet, no server; every Mac in the chat passes messages on (macOS) · `doctor`, `history`, `nick`, `relay` |
 | Images | `/img`, `/img edit <image>` | The image editor in your browser, like the iPhone's Photos: crop, turn, mirror, straighten – then JPEG, PNG, HEIC … in the Convert tab. Drop a picture into the window, or ⏎ for the clipboard |
 | | `/img convert <image|folder>` | Convert images and folders: JPEG, PNG, HEIC, AVIF, WebP, TIFF, GIF, PDF, ICO – the lotus blooms while it works |

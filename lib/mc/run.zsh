@@ -6,7 +6,8 @@
 # time, also after it was closed and opened again. Everything the server prints goes to
 # .lotus/console.log. Started with nohup, so closing the terminal window does not stop the server;
 # caffeinate keeps the Mac awake while it runs (the display may still sleep).
-# A Paper server first gets the LotusBridge plugin (ping and TPS), built here with the JDK's javac.
+# A Paper server first gets the Lotus plugin (LotusBridge: ping and TPS for the control center; the map, the
+# leaderboard, titles and the server list for the web panel), built here with the JDK's javac.
 emulate -L zsh
 setopt extendedglob
 zmodload zsh/datetime
@@ -32,10 +33,12 @@ java_bin() {
   REPLY=java
 }
 
-# LotusBridge: built once per source and server version, kept in plugins/LotusBridge.jar
+# LotusBridge: built once per source and server version, kept in plugins/LotusBridge.jar. All of lib/mc/bridge
+# first; a server whose API is too old for the web panel's part gets LotusBridge.java alone.
 bridge() {
   local src=$root/lib/mc/bridge stamp=$s/bridge
-  local want="$(cat $src/LotusBridge.java $src/plugin.yml | cksum) ${$(cksum < $dir/server.jar)[1]}"
+  local -a srcs=($src/*.java(N))
+  local want="$(cat $srcs $src/plugin.yml | cksum) ${$(cksum < $dir/server.jar)[1]}"
   [[ -f $dir/plugins/LotusBridge.jar && -r $stamp && $(<$stamp) == $want ]] && return 0
   # it failed for this source and server before: not again on every start
   [[ -r $stamp && $(<$stamp) == "failed $want" ]] && return 1
@@ -52,11 +55,16 @@ bridge() {
   fi
   local -a cp=($dir/libraries/**/*.jar(N) $dir/versions/**/*.jar(N) $dir/cache/*.jar(N))
   (( ${#cp} )) || { note "Ping and TPS: Paper's libraries are missing – skipped"; rm -f $stamp; return 1 }
-  local tmp=$s/bridge-build
+  local tmp=$s/bridge-build what="ping and TPS show in the control center, the map, the leaderboard and titles in the web panel"
   rm -rf -- $tmp; mkdir -p $tmp/classes
-  if ! $javac -nowarn -proc:none -encoding UTF-8 -d $tmp/classes -cp ${(j.:.)cp} $src/LotusBridge.java > $tmp/javac.log 2>&1; then
-    note "Ping and TPS: the bridge plugin could not be built (see .lotus/bridge-build/javac.log)"
-    return 1
+  if ! $javac -nowarn -proc:none -encoding UTF-8 -d $tmp/classes -cp ${(j.:.)cp} $srcs > $tmp/javac.log 2>&1; then
+    rm -rf -- $tmp/classes; mkdir -p $tmp/classes
+    mv -f $tmp/javac.log $tmp/javac-panel.log
+    if ! $javac -nowarn -proc:none -encoding UTF-8 -d $tmp/classes -cp ${(j.:.)cp} $src/LotusBridge.java > $tmp/javac.log 2>&1; then
+      note "Ping and TPS: the bridge plugin could not be built (see .lotus/bridge-build/javac.log)"
+      return 1
+    fi
+    what="ping and TPS show in the control center (the web panel's map, leaderboard and titles need a newer Paper)"
   fi
   cp $src/plugin.yml $tmp/classes/
   mkdir -p $dir/plugins
@@ -65,8 +73,9 @@ bridge() {
   [[ -s $tmp/LotusBridge.jar ]] || { note "Ping and TPS: packing the bridge plugin failed"; return 1 }
   mv -f $tmp/LotusBridge.jar $dir/plugins/LotusBridge.jar
   print -r -- $want >| $stamp
+  [[ -r $tmp/javac-panel.log ]] && { mkdir -p $s/bridge-log; mv -f $tmp/javac-panel.log $s/bridge-log/javac-panel.log }
   rm -rf -- $tmp
-  note "LotusBridge ready – ping and TPS show in the control center"
+  note "LotusBridge ready – $what"
 }
 
 [[ $(<$s/server.conf 2>/dev/null) == *type=paper* ]] && bridge
