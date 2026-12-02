@@ -28,6 +28,8 @@ SECTIONS = [
     ("leaderboard", "The scoreboard at the side of the screen – one line = … per line, from top to bottom"),
     ("announcements", "Big text in the middle of every player's screen, again and again – message = title | subtitle"),
     ("schedule", "Restarts on their own, with a countdown"),
+    ("economy", "Money, the shop, /pay and /sell – prices and the glitch check on the panel's Economy page"),
+    ("island", "The spawn island in the sky: its design, height, protection and the spawn elytra"),
     ("dashboard", "The tiles of the panel's dashboard, in their order, each with its size: s, m or l"),
     ("panel", "The web panel"),
 ]
@@ -240,8 +242,20 @@ def memory(v):
 
 
 def board_line(v):
-    """One line = … of [leaderboard] → a brick {kind, …}, or None."""
+    """One line = … of [leaderboard] → a brick {kind, …}, or None.
+
+        top kills 3                    the three with the most kills
+        top kills,playtime,money 5     top lists that take turns (every 8 seconds)
+        top kills 3 | Best fighters    … with a heading of its own
+        mine playtime | Time here      the player's own number, with its own label
+        text &7Hi {player}!            text; {online} {max} {player} {ping} {money} {world} and %placeholders% of
+                                       PlaceholderAPI are filled in for each player
+    """
     v = str(v or "").strip()
+    label = None
+    if "|" in v and v.split(None, 1)[0].lower() in ("top", "mine"):
+        v, _, label = v.partition("|")
+        v, label = v.strip(), label.strip()[:40] or None
     w = v.split(None, 1)
     if not w:
         return None
@@ -252,28 +266,39 @@ def board_line(v):
         return {"kind": kind}
     if kind == "top":
         p = rest.split()
-        if not p or p[0].lower() not in STATS:
+        stats = [x for x in (p[0].lower().split(",") if p else []) if x]
+        if not stats or any(x not in STATS for x in stats):
             return None
         n = 3
         if len(p) > 1 and p[1].isdigit():
             n = max(1, min(10, int(p[1])))
-        return {"kind": "top", "stat": p[0].lower(), "count": n}
+        b = {"kind": "top", "stat": stats[0], "count": n}
+        if len(stats) > 1:
+            b["stats"] = stats[:6]
+        if label:
+            b["label"] = label
+        return b
     if kind == "mine":
         p = rest.split()
         if not p or p[0].lower() not in STATS:
             return None
-        return {"kind": "mine", "stat": p[0].lower()}
+        b = {"kind": "mine", "stat": p[0].lower()}
+        if label:
+            b["label"] = label
+        return b
     return None
 
 
 def board_text(b):
     k = b.get("kind")
+    label = str(b.get("label") or "").replace("|", "/").strip()[:40]
     if k == "text":
         return "text " + str(b.get("text", ""))
     if k == "top":
-        return "top %s %d" % (b.get("stat"), int(b.get("count") or 3))
+        stats = [x for x in (b.get("stats") or [b.get("stat")]) if x in STATS] or ["kills"]
+        return "top %s %d" % (",".join(stats[:6]), int(b.get("count") or 3)) + (" | " + label if label else "")
     if k == "mine":
-        return "mine %s" % b.get("stat")
+        return "mine %s" % b.get("stat") + (" | " + label if label else "")
     return k
 
 
@@ -310,6 +335,76 @@ def clock(v):
     return h, mi
 
 
+# [economy]: daily-limit is what one player can sell for in a day, dupe-limit the part of it for what dupers make;
+# allow-dupes lets pistons, tripwire hooks and end portals duplicate again (Paper's unsupported-settings)
+ECONOMY = {
+    "on": "bool", "currency": "text", "symbol": "text", "decimals": "bool", "start": "money", "sell-ratio": "percent",
+    "dupe-ratio": "percent", "daily-limit": "money", "dupe-limit": "money", "allow-dupes": "bool",
+}
+ECONOMY_DEFAULTS = {
+    "on": "off", "currency": "Coins", "symbol": "⛃", "decimals": "on", "start": "1000", "sell-ratio": "30%",
+    "dupe-ratio": "35%", "daily-limit": "5000", "dupe-limit": "1500", "allow-dupes": "off",
+}
+ISLAND = {
+    "on": "bool", "design": "text", "height": "int:0:400", "elytra": "bool", "boost": "number", "rescue": "bool",
+    "always": "bool", "x": "intany", "z": "intany", "build": "int:0:1000000",
+}
+ISLAND_DEFAULTS = {"on": "off", "design": "lotus-pond", "height": "200", "elytra": "on", "boost": "1.6", "rescue": "on",
+                   "always": "on", "build": "0"}
+
+
+def percent(v):
+    """30%, 30, 0.3 → 0.3 (or None)"""
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*(%)?\s*", str(v or ""))
+    if not m:
+        return None
+    n = float(m.group(1))
+    if m.group(2) or n > 1:
+        n /= 100.0
+    return n if 0 <= n <= 1 else None
+
+
+def coins(v):
+    """1000, 12.50, 1'000 → cents (or None)"""
+    m = re.fullmatch(r"\s*(\d{1,13})(?:[.,](\d{1,2}))?\s*", str(v or "").replace("'", ""))
+    if not m:
+        return None
+    return int(m.group(1)) * 100 + (int((m.group(2) + "0")[:2]) if m.group(2) else 0)
+
+
+def check_kind(kind, v):
+    """A value for [economy] or [island]: cleaned, or None"""
+    if kind == "percent":
+        n = percent(v)
+        return None if n is None else "%g%%" % round(n * 100, 2)
+    if kind == "money":
+        c = coins(v)
+        return None if c is None else ("%d" % (c // 100) if c % 100 == 0 else "%.2f" % (c / 100.0))
+    if kind == "number":
+        try:
+            return "%g" % float(v)
+        except ValueError:
+            return None
+    if kind == "intany":
+        try:
+            return str(int(float(v)))
+        except ValueError:
+            return None
+    return check_value(kind, v)
+
+
+def section_values(c, sec, kinds, defaults):
+    """[economy] or [island] → {key: cleaned value}, defaults where nothing (or nothing valid) is written"""
+    out = dict(defaults)
+    for k, kind in kinds.items():
+        v = c.get(sec, k) if c else None
+        if v is not None:
+            cv = check_kind(kind, v)
+            if cv is not None:
+                out[k] = cv
+    return out
+
+
 def problems(c):
     """What in a file is not understood – each one a short line for the panel."""
     out = []
@@ -328,6 +423,12 @@ def problems(c):
     for v in c.all("leaderboard", "line"):
         if board_line(v) is None:
             out.append("[leaderboard] line = %s is not a line Lotus knows" % v)
+    for sec, kinds in (("economy", ECONOMY), ("island", ISLAND)):
+        for k, v in c.section(sec):
+            if k not in kinds:
+                out.append("[%s] %s is not a setting Lotus knows" % (sec, k))
+            elif check_kind(kinds[k], v) is None:
+                out.append("[%s] %s = %s is not a valid value" % (sec, k, v))
     r = c.get("schedule", "restart")
     if r and r.lower() not in ("off", "no") and clock(r) is None:
         out.append("[schedule] restart = %s – write a time like 04:00, or off" % r)

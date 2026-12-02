@@ -41,7 +41,7 @@ _mcweb_start() {   # [lan]
     LOTUS_VERSION=$LOTUS_VERSION LOTUS_MC_WEB_LAN=${1:-0} ${LOTUS_MC_WEB_PORT:+LOTUS_MC_WEB_PORT=$LOTUS_MC_WEB_PORT} \
     python3 -B $LOTUS_ROOT/lib/mc/web/panel.py
   local -i i
-  for (( i = 0; i < 100; i++ )); do
+  for (( i = 0; i < 300; i++ )); do      # 30 seconds: a slow or busy computer takes a while for Python's first start
     _mcweb_state && curl -s -m 1 -o /dev/null "http://127.0.0.1:$MCW_PORT/favicon.svg" && return 0
     sleep 0.1
   done

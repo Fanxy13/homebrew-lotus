@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/lotus.css?v=3.5.0">
-  <link rel="stylesheet" href="css/pages.css?v=3.5.0">
-  <script src="js/lotus.js?v=3.5.0"></script>
+  <link rel="stylesheet" href="css/lotus.css?v=3.5.1">
+  <link rel="stylesheet" href="css/pages.css?v=3.5.1">
+  <script src="js/lotus.js?v=3.5.1"></script>
 </head>
 <body>
   <lotus-nav></lotus-nav>
@@ -71,7 +71,10 @@
       <div class="card"><h3>Players and map</h3><p class="muted">Who is online with hearts, place and ping; game mode, operator, kick, ban and a message with one click. The whitelist, operators and bans by name – while the server runs and while it is stopped. A live map of the world with everyone's head where they stand.</p></div>
       <div class="card"><h3>Console</h3><p class="muted">The server's console in the browser, colored, with a line to type commands (<kbd>↑</kbd> brings earlier ones back), quick buttons for day, night and weather, and a filter for chat or problems.</p></div>
       <div class="card"><h3>Plugins and mods</h3><p class="muted">A marketplace from Modrinth with only what fits your server – plugins for Paper, mods for Fabric. Add a few, and they wait, already downloaded and checked, until you install them all with one restart – now, or in five minutes with a countdown. Or drop your own <code>.jar</code> on the page.</p></div>
-      <div class="card"><h3>Leaderboard</h3><p class="muted">The scoreboard at the side of every player's screen, built from bricks you drag in: top lists (kills, deaths, playtime, blocks mined, money with a Vault economy …), each player's own numbers, text in any color, players online and the restart countdown.</p></div>
+      <div class="card"><h3>Bedrock players</h3><p class="muted">One click brings Geyser and Floodgate from GeyserMC, checked: friends on a phone, tablet, Xbox, PlayStation, Switch or Windows join your Java server, without a Java account. The panel shows the address and port they use.</p></div>
+      <div class="card"><h3>Leaderboard</h3><p class="muted">The scoreboard at the side of every player's screen, built from bricks you drag in: top lists that can take turns (kills, then playtime, then money), each player's own numbers with labels of your own, text in any color with placeholders, players online and the restart countdown. With PlaceholderAPI, its placeholders work on the board and other plugins can show Lotus' numbers.</p></div>
+      <div class="card"><h3>Economy and shop</h3><p class="muted">Money in a currency of your own, <code>/shop</code> with nearly every item sorted into categories, <code>/sell</code>, <code>/pay</code> and <code>/baltop</code>. Prices come from the server's own recipes, and a glitch check closes every buy → craft → sell loop. Dupe farms still pay – what dupers make just sells for less.</p></div>
+      <div class="card"><h3>Spawn island</h3><p class="muted">An island in the sky where everyone starts: pick one of Lotus' designs, upload a Litematica schematic, or start from a 3 × 3 and build your own. Only creative mode changes it, who falls off comes back up, and the spawn elytra lets players glide to their base.</p></div>
       <div class="card"><h3>Look</h3><p class="muted">The icon and the two lines under your server's name in the multiplayer list, previewed the way Minecraft draws them: the 16 colors or any color, gradients, rainbow, bold and the rest, and fonts like ꜱᴍᴀʟʟ ᴄᴀᴘꜱ. Any picture becomes the 64 × 64 icon. With Paper, the list shows the change at once.</p></div>
       <div class="card"><h3>Timer and announcements</h3><p class="muted">Plan a restart, an update or a stop – or one every day. The players see a countdown in the leaderboard, warnings in the chat and the last five seconds as big numbers in the middle of the screen. Announcements are big text there too, once or again and again.</p></div>
       <div class="card"><h3>Settings</h3><p class="muted">Difficulty, game mode, PvP, players, view distance, memory and the rest as switches and sliders. Each says whether it counts at once or from the next restart.</p></div>
@@ -133,7 +136,7 @@
     </div>
     <ol class="steps">
       <li><h3>Give your Mac a fixed local address</h3><p>In the router settings look for “DHCP reservation” or “static lease” and reserve your Mac's current local address. Otherwise it can change and the forwarding breaks.</p></li>
-      <li><h3>Add the forwarding rule</h3><p>Look for “Port forwarding”, “Virtual server” or “NAT”. Forward TCP port <code>25565</code> to your Mac's local address, port <code>25565</code>.</p></li>
+      <li><h3>Add the forwarding rule</h3><p>Look for “Port forwarding”, “Virtual server” or “NAT”. Forward TCP port <code>25565</code> to your Mac's local address, port <code>25565</code>. With Geyser for Bedrock players, also forward UDP port <code>19132</code>.</p></li>
       <li><h3>Find your public address</h3><p>Your router's status page shows it (often called WAN or Internet IP). Friends join with that address and <code>:25565</code>.</p></li>
       <li><h3>Test it</h3><p>Ask a friend outside your home to join. Testing from inside your own network often does not work, even when everything is right.</p></li>
     </ol>

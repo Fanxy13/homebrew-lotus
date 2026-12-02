@@ -784,11 +784,15 @@ class Server:
                 vals = [r[i] for r in rows if r[i] is not None]
                 agg.append(round(sum(vals) / len(vals), 1) if vals else None)
             self.coarse.append(tuple(agg))
-            try:
-                with open(os.path.join(self.s, "stats.tsv"), "a") as f:
-                    f.write("\t".join("-" if v is None else str(v) for v in agg) + "\n")
-            except OSError:
-                pass
+            # a stopped server writes one empty row (the gap in the chart), not one a minute for ever
+            empty = all(v is None for v in agg[1:])
+            if not (empty and getattr(self, "gap_written", False)):
+                self.gap_written = empty
+                try:
+                    with open(os.path.join(self.s, "stats.tsv"), "a") as f:
+                        f.write("\t".join("-" if v is None else str(v) for v in agg) + "\n")
+                except OSError:
+                    pass
         if now - self.size_at > 60 and self.pid or self.world_kb < 0 and now - self.size_at > 60:
             self.size_at = now
             threading.Thread(target=self.measure, daemon=True).start()

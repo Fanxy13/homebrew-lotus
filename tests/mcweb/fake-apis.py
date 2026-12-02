@@ -3,6 +3,7 @@
 # /mojang/…     Mojang's version list and one version (1.21.4, Java 21, a server.jar with its SHA-1)
 # /paper/…      PaperMC's API: the versions and the newest build of 1.21.4 (SHA-256); 1.0.0 has a wrong checksum
 # /modrinth/…   Modrinth: search (two plugins), projects, versions; "broken" has a wrong SHA-512, "needsdep" needs "dep"
+# /geyser/…     GeyserMC's download API: the newest build of Geyser and Floodgate (SHA-256), and the files
 # /cdn/<file>   the files
 # Every request is noted in $FAKE_LOG (path and User-Agent) when it is set.
 import hashlib
@@ -33,6 +34,8 @@ FILES = {
     "broken.jar": jar("Broken"),
     "needsdep.jar": jar("NeedsDep"),
     "dep.jar": jar("Dep"),
+    "geyser.jar": jar("Geyser-Spigot"),
+    "floodgate.jar": jar("floodgate"),
 }
 PROJECTS = {
     "good": ("AAAAgood", "Good Plugin", "good.jar", []),
@@ -115,6 +118,17 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, [{"version_number": "1.0", "version_type": "release", "files": [
                     {"primary": True, "url": B + "/cdn/" + fname, "filename": fname, "hashes": {"sha512": h512}}],
                     "dependencies": [{"dependency_type": "required", "project_id": d} for d in deps]}])
+        if p.startswith("/geyser/projects/"):
+            parts = p.split("/")
+            proj = parts[3] if len(parts) > 3 else ""
+            if proj in ("geyser", "floodgate"):
+                fname = proj + ".jar"
+                if p.endswith("/versions/latest/builds/latest"):
+                    return self.send(200, {"project_id": proj, "version": "2.9.0", "build": 77, "downloads": {"spigot": {
+                        "name": "Geyser-Spigot.jar" if proj == "geyser" else "floodgate-spigot.jar",
+                        "sha256": sha(fname, "sha256")}}})
+                if p == "/geyser/projects/%s/versions/2.9.0/builds/77/downloads/spigot" % proj:
+                    return self.send(200, FILES[fname], "application/java-archive")
         if p.startswith("/cdn/") and p[5:] in FILES:
             return self.send(200, FILES[p[5:]], "application/java-archive")
         self.send(404, {"error": "not found"})

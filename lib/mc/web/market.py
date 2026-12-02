@@ -6,6 +6,10 @@ checked against its SHA-512 before it is kept. Required dependencies come along.
 .lotus/plugins.tsv (project id, slug, title, version, file, icon), the same file the terminal uses, so updates
 replace the old file.
 
+Geyser and Floodgate (Bedrock players on a Java server) are the exception to Modrinth: Floodgate's Paper build is
+only on GeyserMC's own download server, so both come from there, each checked against its SHA-256. "geyser" in
+[plugins] install = … (or the Bedrock card on the Plugins page) brings both.
+
 A plugin can only be loaded when the server starts. So nothing goes into plugins/ while it runs: what you add
 waits, already downloaded and checked, in .lotus/pending/ – and is moved in when the server is stopped or before
 it starts again. "Install now" restarts the server for that.
@@ -27,6 +31,8 @@ MOD_LOADERS = ["fabric"]
 CATEGORIES = ["management", "utility", "economy", "social", "game-mechanics", "optimization", "worldgen",
               "minigame", "adventure", "magic", "mobs", "technology", "transportation", "decoration", "storage"]
 FILE = re.compile(r"^[A-Za-z0-9._+ ()\[\]-]{1,120}\.jar$")
+GEYSER_API = os.environ.get("LOTUS_GEYSER_API", "https://download.geysermc.org/v2")
+GEYSER = [("geyser", "Geyser", "Geyser-Spigot.jar"), ("floodgate", "Floodgate", "floodgate-spigot.jar")]
 
 
 def kind(srv):
@@ -207,7 +213,7 @@ def installed(srv):
             continue
         if f in byfile:
             pid, row = byfile[f]
-            out.append({"file": f, "name": row[1], "version": row[2], "from": "modrinth", "id": pid,
+            out.append({"file": f, "name": row[1], "version": row[2], "from": "geysermc" if pid.startswith("geyser:") else "modrinth", "id": pid,
                         "slug": row[0], "icon": row[4] if len(row) > 4 else ""})
             continue
         _, name, ver, _ = jar_info(os.path.join(d, f))
@@ -215,8 +221,63 @@ def installed(srv):
     return out
 
 
+def geyser_latest(proj, ua):
+    """The newest build of Geyser or Floodgate for Paper → (version, url, file name, sha256)"""
+    b = get_json("%s/projects/%s/versions/latest/builds/latest" % (GEYSER_API, proj), ua)
+    dl = (b.get("downloads") or {}).get("spigot") or {}
+    ver, build = str(b.get("version") or ""), str(b.get("build") or "")
+    if not re.fullmatch(r"[0-9A-Za-z.+-]{1,32}", ver) or not build.isdigit() or not re.fullmatch(r"[0-9a-f]{64}", dl.get("sha256") or ""):
+        raise ValueError("GeyserMC did not answer as expected")
+    url = "%s/projects/%s/versions/%s/builds/%s/downloads/spigot" % (GEYSER_API, proj, ver, build)
+    return "%s-b%s" % (ver, build), url, dl.get("name"), dl["sha256"]
+
+
+def queue_geyser(srv, ua, which=("geyser", "floodgate")):
+    """Geyser and Floodgate from GeyserMC – Bedrock players (phones, consoles, Windows) join too, Floodgate lets them
+    in without a Java account → [titles added]; raises ValueError."""
+    if kind(srv) != "plugins":
+        raise ValueError("Geyser runs on Paper servers")
+    done = []
+    pdir = os.path.join(srv.s, "pending")
+    os.makedirs(pdir, exist_ok=True)
+    for proj, title, fallback in GEYSER:
+        if proj not in which:
+            continue
+        ver, url, fname, want = geyser_latest(proj, ua)
+        if not FILE.match(fname or "") or fname.startswith("."):
+            fname = fallback
+        part = os.path.join(pdir, "." + fname + ".part")
+        req = urllib.request.Request(url, headers={"User-Agent": ua})
+        try:
+            with urllib.request.urlopen(req, timeout=180) as r, open(part, "wb") as f:
+                shutil.copyfileobj(r, f, 1 << 20)
+        except Exception:
+            _rm(part)
+            raise ValueError("%s: the download failed" % title)
+        h = hashlib.sha256()
+        with open(part, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        if h.hexdigest() != want:
+            _rm(part)
+            raise ValueError("%s: checksum mismatch – nothing was installed" % title)
+        os.replace(part, os.path.join(pdir, fname))
+        rows = [r for r in pending(srv) if r["id"] != "geyser:" + proj]
+        rows.append({"id": "geyser:" + proj, "slug": proj, "title": title, "version": ver, "file": fname,
+                     "from": "geysermc", "icon": ""})
+        pending_save(srv, rows)
+        done.append("%s %s" % (title, ver))
+    return done
+
+
 def queue(srv, pid, ua, depth=0, done=None):
     """Downloads a project (and what it needs) into .lotus/pending/ → [titles added]; raises ValueError."""
+    low = (pid or "").lower()
+    if low in ("geyser", "geysermc", "geyser:geyser", "floodgate", "geyser:floodgate"):
+        got = queue_geyser(srv, ua, ("floodgate",) if "floodgate" in low else ("geyser", "floodgate"))
+        if done is not None:
+            done.extend(got)
+        return got
     done = done if done is not None else []
     if not re.fullmatch(r"[A-Za-z0-9_-]{2,64}", pid or ""):
         raise ValueError("not a Modrinth project: %s" % pid)
@@ -319,7 +380,7 @@ def apply(srv):
     done = []
     for r in rows:
         src = os.path.join(srv.s, "pending", r["file"])
-        if r["from"] == "modrinth":
+        if r["from"] in ("modrinth", "geysermc"):
             old = m.get(r["id"])
             if old and old[3] and old[3] != r["file"] and "/" not in old[3]:
                 _rm(os.path.join(dest, old[3]))
@@ -355,12 +416,22 @@ def updates(srv, ua):
     if not m:
         return []
     hashes = {}
+    out = []
     for pid, row in m.items():
+        if pid.startswith("geyser:"):
+            # Geyser and Floodgate: GeyserMC's newest build
+            try:
+                ver = geyser_latest(pid[7:], ua)[0]
+                if os.path.isfile(os.path.join(folder(srv), row[3])) and ver != row[2]:
+                    out.append({"id": pid, "title": row[1], "version": row[2], "newer": ver})
+            except Exception:
+                pass
+            continue
         p = os.path.join(folder(srv), row[3])
         if os.path.isfile(p):
             hashes[sha512(p)] = pid
     if not hashes:
-        return []
+        return out
     body = json.dumps({"hashes": list(hashes), "algorithm": "sha512", "loaders": loaders(srv),
                        "game_versions": [srv.version]}).encode()
     req = urllib.request.Request(API + "/version_files/update", data=body, method="POST",
@@ -369,8 +440,7 @@ def updates(srv, ua):
         with urllib.request.urlopen(req, timeout=20) as r:
             d = json.loads(r.read(4 << 20).decode("utf-8"))
     except Exception:
-        return []
-    out = []
+        return out
     for h, v in d.items():
         pid = hashes.get(h)
         if not pid or not isinstance(v, dict):
@@ -379,6 +449,36 @@ def updates(srv, ua):
         if v.get("version_number") and v.get("version_number") != row[2]:
             out.append({"id": pid, "title": row[1], "version": row[2], "newer": v["version_number"]})
     return out
+
+
+def geyser_quick(srv):
+    """Only whether Geyser is in plugins/ and its port – cheap enough for every status answer → (bool, port)"""
+    try:
+        there = any(f.lower().startswith("geyser") and f.endswith(".jar") for f in os.listdir(folder(srv)))
+    except OSError:
+        return False, 19132
+    return there, (geyser_port(srv) if there else 19132)
+
+
+def geyser_port(srv):
+    try:
+        with open(os.path.join(folder(srv), "Geyser-Spigot", "config.yml"), encoding="utf-8") as f:
+            text = f.read(200000)
+        m = re.search(r"^bedrock:\s*\n(?:[ \t]+.*\n|\s*\n)*?[ \t]+port:\s*(\d{2,5})", text, re.M)
+        if m:
+            return int(m.group(1))
+    except OSError:
+        pass
+    return 19132
+
+
+def geyser_state(srv):
+    """Bedrock players: is Geyser there (or waiting), Floodgate too, and the port they join on (UDP)"""
+    files = {f["file"].lower(): f for f in installed(srv)}
+    waits = {r["id"] for r in pending(srv)}
+    port = geyser_port(srv)
+    return {"geyser": any(f.startswith("geyser") for f in files), "floodgate": any(f.startswith("floodgate") for f in files),
+            "waiting": "geyser:geyser" in waits or "geyser:floodgate" in waits, "port": port}
 
 
 def _rm(p):

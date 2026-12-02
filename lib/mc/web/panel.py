@@ -18,6 +18,7 @@ import re
 import secrets
 import signal
 import socket
+import socketserver
 import sys
 import threading
 import time
@@ -31,6 +32,9 @@ sys.path.insert(0, HERE)
 
 import board  # noqa: E402
 import conf  # noqa: E402
+import economy  # noqa: E402
+import islands  # noqa: E402
+import litematic  # noqa: E402
 import market  # noqa: E402
 import mctext  # noqa: E402
 import schedule  # noqa: E402
@@ -217,6 +221,7 @@ class Panel:
             done = market.apply(srv)
             if done:
                 self.log("%s: installed %s" % (srv.id, ", ".join(done)))
+            self.apply_dupes(srv)
             self.update_plugin(srv, force=True)
         except Exception:
             self.log(traceback.format_exc())
@@ -452,6 +457,23 @@ class Panel:
         self.update_plugin(srv, force=True)
         return bad
 
+    def board_stats(self, srv):
+        """The leaderboard's numbers of a server – money in its own currency when Lotus keeps the money"""
+        st = self.stats.setdefault(srv.id, board.Stats(srv))
+        ev = economy.values(srv.cfg, srv.dir) if srv.cfg else None
+        st.cur = (ev["symbol"], conf.yes(ev["decimals"]), ev["currency"]) if ev and conf.yes(ev["on"]) else None
+        return st
+
+    def apply_dupes(self, srv):
+        """[economy] allow-dupes → Paper's config (read when the server starts) – only when lotus.txt says it"""
+        v = srv.cfg.get("economy", "allow-dupes") if srv.cfg else None
+        if v is not None and srv.type == "paper" and conf.check_value("bool", v):
+            before = economy.paper_dupes(srv.dir)
+            want = conf.yes(v)
+            if before is not None and before != want:
+                economy.paper_dupes(srv.dir, want)
+                self.log("%s: dupes %s" % (srv.id, "allowed" if want else "blocked"))
+
     # ── The plugin's instructions: plugins/LotusBridge/panel.json ──
 
     def update_plugin(self, srv, force=False):
@@ -463,19 +485,35 @@ class Panel:
                 self.plugin_last.get(srv.id, {}).get("cd") == getattr(srv, "countdown", None):
             return
         self.board_at[srv.id] = now
-        st = self.stats.setdefault(srv.id, board.Stats(srv))
+        st = self.board_stats(srv)
         name = cfg.get("server", "name") or srv.id
         addr = cfg.get("server", "address") or srv.address()["lan"] or srv.address()["here"]
         th = self.theme_hex()
         try:
             title, lines, mine, _ = board.resolve(srv, cfg, st, th, name, addr)
+            per, tops = board.everything(st)
         except Exception:
             self.log(traceback.format_exc())
             return
         m1, m2 = cfg.get("look", "motd"), cfg.get("look", "motd2")
+        ev = economy.values(cfg, srv.dir)
+        try:
+            # Paper writes its config when it first starts: dupes asked for before that are set now (for the next start)
+            self.apply_dupes(srv)
+            economy.rebuild(self.root, srv.dir, ev)
+        except Exception:
+            self.log(traceback.format_exc())
+        try:
+            island = islands.plugin_settings(self.root, srv.dir, islands.values(cfg))
+        except Exception:
+            self.log(traceback.format_exc())
+            island = {"on": False}
         data = {
             "v": 1,
+            "economy": economy.plugin_settings(ev),
+            "island": island,
             "board": {"on": conf.yes(cfg.get("leaderboard", "show", "off")), "title": title, "lines": lines,
+                      "all": per, "tops": tops,
                       "mine": mine},
             "motd": [mctext.legacy(m1 or ""), mctext.legacy(m2 or "")] if (m1 or m2) else None,
             "countdown": getattr(srv, "countdown", None),
@@ -865,6 +903,10 @@ def r_status(h, srv):
     st["address"]["custom"] = cfg.get("server", "address") if cfg else None
     st["pending"] = len(market.pending(srv))
     st["kind"] = market.kind(srv)
+    if st["kind"] == "plugins":
+        there, port = market.geyser_quick(srv)
+        if there:
+            st["address"]["bedrock"] = {"ip": h.panel.lan or "localhost", "port": port}
     st["next"] = (schedule.upcoming(srv, cfg, done=h.panel.clock.sent.get(srv.id, ())) or [None])[0] if cfg else None
     return h.ok(st)
 
@@ -1003,7 +1045,8 @@ def r_icon_del(h, srv):
 def r_plugins(h, srv):
     return h.ok({"kind": market.kind(srv), "installed": market.installed(srv), "pending": market.pending(srv),
                  "categories": market.CATEGORIES, "running": srv.running(), "version": srv.version,
-                 "type": srv.type})
+                 "type": srv.type, "lan": h.panel.lan,
+                 "bedrock": market.geyser_state(srv) if market.kind(srv) == "plugins" else None})
 
 
 @route("GET", r"/api/servers/([^/]+)/market")
@@ -1063,7 +1106,7 @@ def r_upload(h, srv):
 def r_board(h, srv):
     h.panel.sync(srv, force=True)
     cfg = srv.cfg
-    st = h.panel.stats.setdefault(srv.id, board.Stats(srv))
+    st = h.panel.board_stats(srv)
     th = h.panel.theme_hex()
     name = cfg.get("server", "name") or srv.id
     addr = cfg.get("server", "address") or srv.address()["lan"] or srv.address()["here"]
@@ -1074,11 +1117,12 @@ def r_board(h, srv):
         "title": cfg.get("leaderboard", "title") or "",
         "colors": list(board.colors(cfg, th)),
         "bricks": board.bricks(cfg), "titleLegacy": title, "lines": lines, "mine": mine,
-        "stats": [{"id": s, "icon": board.LABEL[s][0], "label": board.LABEL[s][1]} for s in conf.STATS
+        "stats": [{"id": s, "icon": st.label(s)[0], "label": st.label(s)[1]} for s in conf.STATS
                   if s != "money" or st.has_money()],
         "tops": {s: st.top(s, 10, data) for s in conf.STATS if s in ("kills", "deaths", "playtime", "mined", "money",
                                                                      "mobkills", "jumps", "walked", "fish", "kd")},
         "players": len(data), "plugin": srv.type == "paper", "server": name,
+        "money": board.money(1250, st.cur) if st.cur else None,
     })
 
 
@@ -1104,6 +1148,214 @@ def r_board_set(h, srv):
     h.panel.save_cfg(srv, cfg)
     h.panel.update_plugin(srv, force=True)
     return r_board(h, srv)
+
+
+# ── Money and the shop ──────────────────────────────────────
+
+def _names(srv):
+    return {e.get("uuid"): e.get("name") for e in srv.json_list("usercache.json") if e.get("uuid")}
+
+
+@route("GET", r"/api/servers/([^/]+)/economy")
+def r_economy(h, srv):
+    h.panel.sync(srv, force=True)
+    cfg = srv.cfg
+    v = economy.values(cfg, srv.dir)
+    pths = economy.paths(srv.dir)
+    bal = economy.balances(srv.dir)
+    names = _names(srv)
+    top = sorted(bal.items(), key=lambda kv: -kv[1])
+    rep = economy.read_json(pths["report"]) or {}
+    b = srv.bridge if srv.has_plugin() else None
+    log = economy.log(pths["log"], 40)
+    return h.ok({
+        "values": v, "explicitDupes": bool(cfg and cfg.get("economy", "allow-dupes")),
+        "paperDupes": economy.paper_dupes(srv.dir), "plugin": srv.type == "paper", "running": srv.running(),
+        "live": bool(b), "liveOn": bool(b and b.get("lotusEconomy")), "shopItems": b.get("shopItems") if b else None,
+        "otherEconomy": bool(b and b.get("economy") and not b.get("lotusEconomy")),
+        "vault": any(p.get("name", "").lower() == "vault" for p in market.installed(srv)),
+        "report": {k: rep.get(k) for k in ("items", "rare", "fixes", "missing", "dupes", "version", "fromServer", "at")},
+        "richest": [{"uuid": u, "name": names.get(u) or u[:8], "cents": c} for u, c in top[:10]],
+        "accounts": len(bal), "total": sum(bal.values()), "log": log,
+    })
+
+
+@route("POST", r"/api/servers/([^/]+)/economy")
+def r_economy_set(h, srv):
+    b = h.jbody()
+    h.panel.sync(srv, force=True)
+    cfg = srv.cfg.copy()
+    bad = {}
+    for k, val in b.items():
+        kind = conf.ECONOMY.get(k)
+        if not kind:
+            bad[k] = "unknown"
+            continue
+        cv = conf.check_kind(kind, val if not isinstance(val, bool) else ("on" if val else "off"))
+        if cv is None or (kind == "text" and len(cv) > 24):
+            bad[k] = "value"
+            continue
+        cfg.set("economy", k, cv)
+    h.panel.save_cfg(srv, cfg)
+    if "allow-dupes" in b and "allow-dupes" not in bad and not srv.running():
+        h.panel.apply_dupes(srv)
+    economy.rebuild(h.panel.root, srv.dir, economy.values(srv.cfg, srv.dir), force=True)
+    h.panel.update_plugin(srv, force=True)
+    return h.ok({"bad": bad, "restart": srv.running() and "allow-dupes" in b})
+
+
+@route("GET", r"/api/servers/([^/]+)/prices")
+def r_prices(h, srv):
+    h.panel.sync(srv, force=True)
+    v = economy.values(srv.cfg, srv.dir)
+    economy.rebuild(h.panel.root, srv.dir, v)       # the plugin's file says the same as the page
+    rows, rep = economy.prices_for(h.panel.root, srv.dir, v)
+    out = []
+    for k in sorted(rows):
+        r = rows[k]
+        out.append({"item": k, "name": r["name"], "cat": r["cat"], "buy": r["buy"], "sell": r["sell"], "dupe": r["dupe"],
+                    "off": bool(r.get("off")), "own": bool(r.get("own")), "share": r.get("share")})
+    return h.ok({"rows": out, "missing": rep.get("missing", []), "fixes": rep.get("fixes", []),
+                 "cats": [c for c, _ in economy.CATEGORIES] + ["misc"], "fromServer": rep.get("fromServer"),
+                 "symbol": v["symbol"], "decimals": conf.yes(v["decimals"])})
+
+
+@route("POST", r"/api/servers/([^/]+)/prices")
+def r_prices_set(h, srv):
+    b = h.jbody()
+    item = str(b.get("item", "")).upper()
+    if not re.fullmatch(r"[A-Z0-9_]{1,64}", item):
+        return h.fail(400, "item")
+    p = economy.paths(srv.dir)["own"]
+    own = economy.load_own(p)
+    o = own.get(item, {"buy": None, "sell": None, "off": False})
+    if b.get("reset"):
+        own.pop(item, None)
+    else:
+        for k in ("buy", "sell"):
+            if k in b:
+                if b[k] is None or b[k] == "":
+                    o[k] = None
+                else:
+                    c = conf.coins(b[k]) if not isinstance(b[k], int) else b[k]
+                    if c is None or c < 0:
+                        return h.fail(400, k)
+                    o[k] = c
+        if "off" in b:
+            o["off"] = bool(b["off"])
+        own[item] = o
+    economy.save_own(p, own)
+    economy.rebuild(h.panel.root, srv.dir, economy.values(srv.cfg, srv.dir), force=True)
+    return r_prices(h, srv)
+
+
+@route("POST", r"/api/servers/([^/]+)/money")
+def r_money(h, srv):
+    b = h.jbody()
+    name, act = str(b.get("name", "")).strip(), str(b.get("action", ""))
+    cents = conf.coins(b.get("amount"))
+    if not re.fullmatch(r"[A-Za-z0-9_]{1,16}", name) or act not in ("give", "take", "set") or cents is None:
+        return h.fail(400, "bad")
+    amount = "%d.%02d" % (cents // 100, cents % 100)
+    if srv.running():
+        if not (srv.has_plugin() and (srv.bridge or {}).get("lotusEconomy")):
+            return h.fail(409, "economy")
+        if not srv.can_send():
+            return h.fail(409, "external")
+        return h.ok() if srv.send("lotus:eco %s %s %s" % (act, name, amount), echo=False) else h.fail(409, "send")
+    uid = None
+    for e in srv.json_list("usercache.json"):
+        if e.get("name", "").lower() == name.lower():
+            uid = e.get("uuid")
+    if not uid:
+        return h.fail(404, "player")
+    bal = economy.balances(srv.dir)
+    now = bal.get(uid, conf.coins(economy.values(srv.cfg, srv.dir)["start"]) or 0)
+    new = now + cents if act == "give" else max(0, now - cents) if act == "take" else cents
+    if not economy.set_balance(srv.dir, uid, new):
+        return h.fail(409, "file")
+    return h.ok({"cents": new})
+
+
+# ── The spawn island ────────────────────────────────────────
+
+@route("GET", r"/api/islands")
+def r_islands_all(h):
+    """Lotus' own designs – for the setup, before there is a server"""
+    return h.ok({"designs": islands.designs(h.panel.root, os.path.join(h.panel.state, "none"))})
+
+
+@route("GET", r"/api/islands/([a-z0-9-]+)\.png")
+def r_islands_png(h, did):
+    png = islands.picture(h.panel.root, os.path.join(h.panel.state, "none"), did)
+    if png is None:
+        return h.send(404, b"", "image/png")
+    return h.send(200, png, "image/png")
+
+
+@route("GET", r"/api/servers/([^/]+)/island")
+def r_island(h, srv):
+    h.panel.sync(srv, force=True)
+    v = islands.values(srv.cfg)
+    b = srv.bridge if srv.has_plugin() else None
+    return h.ok({"values": v, "designs": islands.designs(h.panel.root, srv.dir), "plugin": srv.type == "paper",
+                 "running": srv.running(), "live": (b or {}).get("island"),
+                 "want": islands.plugin_settings(h.panel.root, srv.dir, v).get("generation")})
+
+
+@route("POST", r"/api/servers/([^/]+)/island")
+def r_island_set(h, srv):
+    b = h.jbody()
+    h.panel.sync(srv, force=True)
+    cfg = srv.cfg.copy()
+    bad = {}
+    for k, val in b.items():
+        if k == "rebuild":
+            cur = islands.values(cfg)
+            cfg.set("island", "build", str(int(cur["build"]) + 1))
+            continue
+        if k in ("x", "z") and val in (None, ""):
+            cfg.set("island", k, None)
+            continue
+        kind = conf.ISLAND.get(k)
+        if not kind or k == "build":
+            bad[k] = "unknown"
+            continue
+        cv = conf.check_kind(kind, val if not isinstance(val, bool) else ("on" if val else "off"))
+        if cv is None or (k == "design" and not islands.path_of(h.panel.root, srv.dir, cv)):
+            bad[k] = "value"
+            continue
+        cfg.set("island", k, cv)
+    h.panel.save_cfg(srv, cfg)
+    h.panel.update_plugin(srv, force=True)
+    return h.ok({"bad": bad})
+
+
+@route("GET", r"/api/servers/([^/]+)/island/designs/([a-z0-9-]+)\.png")
+def r_island_png(h, srv, did):
+    png = islands.picture(h.panel.root, srv.dir, did)
+    if png is None:
+        return h.send(404, b"", "image/png")
+    return h.send(200, png, "image/png")
+
+
+@route("PUT", r"/api/servers/([^/]+)/island/upload")
+def r_island_upload(h, srv):
+    data = h.body(islands.OWN_MAX)
+    try:
+        did = islands.add_own(srv.dir, h.query.get("name", ""), data)
+    except litematic.Bad as e:
+        return h.fail(400, "litematic", {"detail": str(e)})
+    return h.ok({"id": did, "designs": islands.designs(h.panel.root, srv.dir)})
+
+
+@route("DELETE", r"/api/servers/([^/]+)/island/designs/([a-z0-9-]+)")
+def r_island_del(h, srv, did):
+    if islands.values(srv.cfg)["design"] == did:
+        return h.fail(409, "chosen")
+    if not islands.remove_own(srv.dir, did):
+        return h.fail(404, "design")
+    return h.ok({"designs": islands.designs(h.panel.root, srv.dir)})
 
 
 @route("GET", r"/api/servers/([^/]+)/stats")
@@ -1328,6 +1580,19 @@ def r_mcp_info(h):
 
 # ── Running it ───────────────────────────────────────────────
 
+class PanelServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def server_bind(self):
+        # http.server would look up this computer's full name here (socket.getfqdn) – on some Macs that waits for
+        # name servers for many seconds before the panel answers; the address itself is all it needs
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[0], self.server_address[1]
+
+    def handle_error(self, request, client_address):
+        pass                                    # a browser that went away in the middle of an answer
+
+
 def serve():
     panel = Panel()
     Handler.panel = panel
@@ -1337,7 +1602,7 @@ def serve():
     httpd = None
     for p in ports:
         try:
-            httpd = ThreadingHTTPServer((host, p), Handler)
+            httpd = PanelServer((host, p), Handler)
             panel.port = p
             break
         except OSError:
@@ -1362,6 +1627,16 @@ def serve():
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
     panel.log("Panel on port %d (%s)" % (panel.port, VERSION))
     threading.Thread(target=panel.loop, daemon=True).start()
+
+    def pictures():
+        # the island designs' pictures, drawn once now – the setup and the Island page show them at once
+        none = os.path.join(panel.state, "none")
+        for d in islands.designs(panel.root, none):
+            try:
+                islands.picture(panel.root, none, d["id"])
+            except Exception:
+                pass
+    threading.Thread(target=pictures, daemon=True).start()
     print("http://127.0.0.1:%d/?key=%s" % (panel.port, panel.key), flush=True)
     httpd.serve_forever()
 
