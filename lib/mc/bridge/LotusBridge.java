@@ -3,7 +3,9 @@
 // in plugins/LotusBridge/status.tsv. The web panel's part (Panel.java: the map, the leaderboard, titles, the
 // description in the server list) starts with it when it was built too. No network, only files.
 // Built by lib/mc/run.zsh against the server's own API, so it fits every version; what only newer versions
-// have is asked for by name. A server too old for Panel.java gets this part alone.
+// have is asked for by name. A server too old for Panel.java gets this part alone. It starts before the worlds
+// (load: STARTUP): with the web panel's part, the plugin is LotusPlugin.java, which makes the overworld's new land
+// during world events (EventGenerator.java).
 package lotus.bridge;
 
 import java.io.IOException;
@@ -16,7 +18,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
-public final class LotusBridge extends JavaPlugin {
+public class LotusBridge extends JavaPlugin {
   private Path out;
   private Path tmp;
   private Object panel;

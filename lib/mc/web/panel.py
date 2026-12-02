@@ -33,6 +33,7 @@ sys.path.insert(0, HERE)
 import board  # noqa: E402
 import conf  # noqa: E402
 import economy  # noqa: E402
+import events  # noqa: E402
 import islands  # noqa: E402
 import litematic  # noqa: E402
 import market  # noqa: E402
@@ -105,6 +106,7 @@ class Panel:
         self.board_at = {}
         self.plugin_last = {}
         self.sync_at = {}
+        self.events_at = {}
         self.skin_fail = {}
         self.skin_lock = threading.Lock()
         self.names = {}
@@ -222,6 +224,7 @@ class Panel:
             if done:
                 self.log("%s: installed %s" % (srv.id, ", ".join(done)))
             self.apply_dupes(srv)
+            self.apply_events(srv)
             self.update_plugin(srv, force=True)
         except Exception:
             self.log(traceback.format_exc())
@@ -434,6 +437,11 @@ class Panel:
                 srv.set_memory(m)
             elif key in ("name", "address"):
                 cfg.set("server", key, str(v)[:64] or None)
+            elif key == "plugin-messages":
+                if v not in ("admins", "everyone"):
+                    bad[key] = "value"
+                    continue
+                cfg.set("chat", "plugin-messages", v)
             else:
                 bad[key] = "unknown"
         if props:
@@ -463,6 +471,32 @@ class Panel:
         ev = economy.values(srv.cfg, srv.dir) if srv.cfg else None
         st.cur = (ev["symbol"], conf.yes(ev["decimals"]), ev["currency"]) if ev and conf.yes(ev["on"]) else None
         return st
+
+    @staticmethod
+    def welcome(cfg, name):
+        """[welcome] → what the plugin shows a player who joins (the placeholders stay for it to fill in)"""
+        w = conf.section_values(cfg, "welcome", conf.WELCOME, conf.WELCOME_DEFAULTS)
+        lg = lambda k: mctext.legacy_keep(w[k] or "")  # noqa: E731
+        return {"on": conf.yes(w["on"]), "title": lg("title"), "subtitle": lg("subtitle"), "chat": lg("chat"),
+                "firstTitle": lg("first-title"), "firstSubtitle": lg("first-subtitle"), "sound": conf.yes(w["sound"]),
+                "server": mctext.plain(mctext.parse(name)) if name else ""}
+
+    def level(self, srv):
+        return re.sub(r"[^A-Za-z0-9._ -]", "", srv.props_load().get("level-name", "world")) or "world"
+
+    def apply_events(self, srv):
+        """[events] on → bukkit.yml makes the Lotus plugin the overworld's generator (read when the server starts)"""
+        if srv.type != "paper" or not srv.cfg:
+            return None
+        v, _ = events.settings(srv.cfg)
+        want = conf.yes(v["on"])
+        try:
+            if events.generator(srv.dir, self.level(srv)) != want:
+                events.generator(srv.dir, self.level(srv), want)
+                self.log("%s: world events %s" % (srv.id, "on (from the next start)" if want else "off"))
+        except ValueError as e:
+            return str(e)
+        return None
 
     def apply_dupes(self, srv):
         """[economy] allow-dupes → Paper's config (read when the server starts) – only when lotus.txt says it"""
@@ -512,6 +546,9 @@ class Panel:
             "v": 1,
             "economy": economy.plugin_settings(ev),
             "island": island,
+            "event": events.plugin_settings(srv),
+            "welcome": self.welcome(cfg, name),
+            "chat": {"pluginMessages": conf.section_values(cfg, "chat", conf.CHAT, conf.CHAT_DEFAULTS)["plugin-messages"]},
             "board": {"on": conf.yes(cfg.get("leaderboard", "show", "off")), "title": title, "lines": lines,
                       "all": per, "tops": tops,
                       "mine": mine},
@@ -559,6 +596,9 @@ class Panel:
                     srv.refresh()
                     srv.sample()
                     self.sync(srv)
+                    if srv.type == "paper" and t0 - self.events_at.get(srv.id, 0) >= 2:
+                        self.events_at[srv.id] = t0
+                        events.tick(self, srv)
                     if srv.cfg:
                         before = getattr(srv, "countdown", None)
                         self.clock.tick(srv, srv.cfg)
@@ -976,6 +1016,7 @@ def r_settings(h, srv):
     vals["memory"] = cfg.get("server", "memory")
     vals["name"] = cfg.get("server", "name")
     vals["address"] = cfg.get("server", "address")
+    vals["plugin-messages"] = conf.section_values(cfg, "chat", conf.CHAT, conf.CHAT_DEFAULTS)["plugin-messages"]
     total = 0
     try:
         total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") // (1 << 30)
@@ -997,7 +1038,8 @@ def r_look(h, srv):
     cfg = srv.cfg
     return h.ok({"motd": cfg.get("look", "motd") or "", "motd2": cfg.get("look", "motd2") or "",
                  "icon": os.path.exists(os.path.join(srv.dir, "server-icon.png")), "plugin": srv.type == "paper",
-                 "max": srv.props_load().get("max-players", "20"), "name": cfg.get("server", "name") or srv.id})
+                 "max": srv.props_load().get("max-players", "20"), "name": cfg.get("server", "name") or srv.id,
+                 "welcome": conf.section_values(cfg, "welcome", conf.WELCOME, conf.WELCOME_DEFAULTS)})
 
 
 @route("POST", r"/api/servers/([^/]+)/look")
@@ -1005,6 +1047,18 @@ def r_look_set(h, srv):
     b = h.jbody()
     h.panel.sync(srv, force=True)
     cfg = srv.cfg.copy()
+    if isinstance(b.get("welcome"), dict):
+        for k, v in b["welcome"].items():
+            kind = conf.WELCOME.get(k)
+            if not kind:
+                continue
+            if kind == "bool":
+                cfg.set("welcome", k, "on" if v is True or conf.yes(v) else "off")
+            else:
+                cfg.set("welcome", k, str(v)[:300] or None)
+        h.panel.save_cfg(srv, cfg)
+        h.panel.update_plugin(srv, force=True)
+        return h.ok({"live": srv.has_plugin()})
     m1, m2 = str(b.get("motd", ""))[:400], str(b.get("motd2", ""))[:400]
     cfg.set("look", "motd", m1)
     cfg.set("look", "motd2", m2 or None)
@@ -1216,15 +1270,17 @@ def r_prices(h, srv):
         out.append({"item": k, "name": r["name"], "cat": r["cat"], "buy": r["buy"], "sell": r["sell"], "dupe": r["dupe"],
                     "off": bool(r.get("off")), "own": bool(r.get("own")), "share": r.get("share")})
     return h.ok({"rows": out, "missing": rep.get("missing", []), "fixes": rep.get("fixes", []),
-                 "cats": [c for c, _ in economy.CATEGORIES] + ["misc"], "fromServer": rep.get("fromServer"),
+                 "cats": [c for c, _ in economy.CATEGORIES] + ["books", "misc"], "fromServer": rep.get("fromServer"),
                  "symbol": v["symbol"], "decimals": conf.yes(v["decimals"])})
 
 
 @route("POST", r"/api/servers/([^/]+)/prices")
 def r_prices_set(h, srv):
     b = h.jbody()
-    item = str(b.get("item", "")).upper()
-    if not re.fullmatch(r"[A-Z0-9_]{1,64}", item):
+    item = str(b.get("item", ""))
+    head, at, rest = item.partition("@")
+    item = head.upper() + at + rest.lower()
+    if not (re.fullmatch(r"[A-Z0-9_]{1,64}", item) or re.fullmatch(r"ENCHANTED_BOOK@[a-z0-9_.:/-]{1,60}:\d{1,2}", item)):
         return h.fail(400, "item")
     p = economy.paths(srv.dir)["own"]
     own = economy.load_own(p)
@@ -1275,6 +1331,81 @@ def r_money(h, srv):
     if not economy.set_balance(srv.dir, uid, new):
         return h.fail(409, "file")
     return h.ok({"cents": new})
+
+
+# ── World events ────────────────────────────────────────────
+
+@route("GET", r"/api/servers/([^/]+)/events")
+def r_events(h, srv):
+    h.panel.sync(srv, force=True)
+    v, evs = events.settings(srv.cfg)
+    d = events._state(srv)
+    last = d.get("last", {})
+    b = srv.bridge if srv.has_plugin() else None
+    live = (b or {}).get("events") or {}
+    level = h.panel.level(srv)
+    for e in evs:
+        e["next"] = events.next_start(e, last.get(e["id"])) if e["when"] != "manual" else None
+        e["last"] = last.get(e["id"])
+    run = events.running(srv)
+    return h.ok({
+        "values": v, "events": evs, "running": run, "history": events.history(srv)[:10],
+        "kinds": {k: {x: y for x, y in m.items() if x != "options"} for k, m in events.KINDS.items()},
+        "options": {k: {o: {"type": t[0], "default": t[1], "min": t[2], "max": t[3]} for o, t in m["options"].items()}
+                    for k, m in events.KINDS.items()},
+        "biomes": events.BIOMES, "blocks": events.BLOCKS,
+        "plugin": srv.type == "paper", "running_server": srv.running(),
+        "generator": {"set": events.generator(srv.dir, level), "active": level in (live.get("generator") or []),
+                      "world": level},
+        "chunks": live.get("chunks") if run and live.get("id") == "%s-%d" % (run["id"], run["started"]) else None,
+    })
+
+
+@route("POST", r"/api/servers/([^/]+)/events")
+def r_events_set(h, srv):
+    b = h.jbody()
+    a = b.get("action")
+    h.panel.sync(srv, force=True)
+    cfg = srv.cfg.copy()
+    if a == "settings":
+        for k in ("on", "announce", "bar"):
+            if k in b:
+                cfg.set("events", k, "on" if b[k] else "off")
+        h.panel.save_cfg(srv, cfg)
+        why = h.panel.apply_events(srv)
+        if why:
+            cfg.set("events", "on", "off")
+            h.panel.save_cfg(srv, cfg)
+            return h.fail(409, "generator", {"detail": why.split(":", 1)[1]})
+        h.panel.update_plugin(srv, force=True)
+        return r_events(h, srv)
+    if a == "save":
+        lines = []
+        for e in (b.get("events") or [])[:30]:
+            if not isinstance(e, dict) or e.get("kind") not in events.KINDS:
+                continue
+            e = {"name": str(e.get("name") or "Event")[:40], "kind": e["kind"],
+                 "seconds": max(10, min(86400, int(e.get("seconds") or 600))), "when": conf.event_when(e.get("when")) or "manual",
+                 "options": events.clean_options(e["kind"], e.get("options"))}
+            lines.append(conf.event_text(e))
+        cfg.set_all("events", "event", lines)
+        h.panel.save_cfg(srv, cfg)
+        return r_events(h, srv)
+    if a == "start":
+        if not srv.running():
+            return h.fail(409, "offline")
+        _, evs = events.settings(srv.cfg)
+        e = next((x for x in evs if x["id"] == b.get("id")), None)
+        if not e:
+            return h.fail(404, "event")
+        if events.running(srv):
+            events.stop(h.panel, srv, "another")
+        events.start(h.panel, srv, e, "panel")
+        return r_events(h, srv)
+    if a == "stop":
+        events.stop(h.panel, srv, "stopped")
+        return r_events(h, srv)
+    return h.fail(400, "action")
 
 
 # ── The spawn island ────────────────────────────────────────

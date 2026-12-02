@@ -2,6 +2,7 @@ name: LotusBridge
 version: '3'
 main: lotus.bridge.LotusBridge
 api-version: '1.13'
+load: STARTUP
 author: Lotus
 softdepend: [Vault, PlaceholderAPI]
-description: Lotus – ping, TPS and players for the control center; the map, leaderboard, titles, server list, economy, shop and spawn island for the web panel. Files only, no network
+description: Lotus – ping, TPS and players for the control center; the map, leaderboard, titles, server list, economy, shop, spawn island and world events for the web panel. Files only, no network

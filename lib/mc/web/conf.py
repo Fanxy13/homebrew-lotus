@@ -30,6 +30,9 @@ SECTIONS = [
     ("schedule", "Restarts on their own, with a countdown"),
     ("economy", "Money, the shop, /pay and /sell – prices and the glitch check on the panel's Economy page"),
     ("island", "The spawn island in the sky: its design, height, protection and the spawn elytra"),
+    ("events", "World events: for a while, new land is made differently – event = name | kind | how long | when | options"),
+    ("welcome", "What a player sees when joining – {player} {server} {online} {money} are filled in"),
+    ("chat", "The chat: plugin-messages = admins shows messages of other plugins to operators only"),
     ("dashboard", "The tiles of the panel's dashboard, in their order, each with its size: s, m or l"),
     ("panel", "The web panel"),
 ]
@@ -349,8 +352,70 @@ ISLAND = {
     "on": "bool", "design": "text", "height": "int:0:400", "elytra": "bool", "boost": "number", "rescue": "bool",
     "always": "bool", "x": "intany", "z": "intany", "build": "int:0:1000000",
 }
-ISLAND_DEFAULTS = {"on": "off", "design": "lotus-pond", "height": "200", "elytra": "on", "boost": "1.6", "rescue": "on",
+ISLAND_DEFAULTS = {"on": "off", "design": "lotus-pond", "height": "200", "elytra": "on", "boost": "2.2", "rescue": "on",
                    "always": "on", "build": "0"}
+
+
+WELCOME = {"on": "bool", "title": "text", "subtitle": "text", "chat": "text", "first-title": "text",
+           "first-subtitle": "text", "sound": "bool"}
+WELCOME_DEFAULTS = {
+    "on": "on", "title": "<gradient:#ff8ab4:#ffd27a><b>Welcome, {player}!</b></gradient>", "subtitle": "&7Have fun on {server}",
+    "chat": "&7Welcome, &f{player}&7! &8· &7{online} online", "first-title": "<gradient:#ff8ab4:#ffd27a><b>Welcome to {server}!</b></gradient>",
+    "first-subtitle": "&7Nice to have you here, {player}", "sound": "on",
+}
+CHAT = {"plugin-messages": "enum:admins|everyone"}
+CHAT_DEFAULTS = {"plugin-messages": "admins"}
+
+# [events]: on lets the Lotus plugin make the overworld's new land (bukkit.yml, from the next start); each
+# event = name | kind | how long | when | options – when: manual, daily 20:00, every 3h
+EVENTS = {"on": "bool", "announce": "bool", "bar": "bool"}
+EVENTS_DEFAULTS = {"on": "off", "announce": "on", "bar": "on"}
+EVENT_KINDS = ("amplified", "superflat", "islands", "biome", "flood", "void")
+
+
+def event_line(v):
+    """One event = … line → {name, kind, seconds, when, options} or None"""
+    parts = [p.strip() for p in str(v or "").split("|")]
+    if len(parts) < 3 or not parts[0] or parts[1].lower() not in EVENT_KINDS:
+        return None
+    secs = duration(parts[2])
+    if not secs or secs < 10 or secs > 24 * 3600:
+        return None
+    when = event_when(parts[3] if len(parts) > 3 else "manual")
+    if when is None:
+        return None
+    opts = {}
+    for w in (parts[4] if len(parts) > 4 else "").split():
+        k, eq, val = w.partition("=")
+        if eq and re.fullmatch(r"[a-z]{1,16}", k) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,40}", val):
+            opts[k] = val
+    return {"name": parts[0][:40], "kind": parts[1].lower(), "seconds": secs, "when": when, "options": opts}
+
+
+def event_when(v):
+    """manual, daily 20:00, every 3h → cleaned, or None"""
+    v = " ".join(str(v or "manual").lower().split())
+    if v in ("", "manual", "off"):
+        return "manual"
+    m = re.fullmatch(r"daily (\d{1,2}[:.]\d{2})", v)
+    if m and clock(m.group(1)):
+        return "daily %02d:%02d" % clock(m.group(1))
+    m = re.fullmatch(r"every (.+)", v)
+    if m and duration(m.group(1)) and duration(m.group(1)) >= 600:
+        return "every " + m.group(1).replace(" ", "")
+    return None
+
+
+def event_text(e):
+    secs = int(e.get("seconds") or 600)
+    dur = "%dh" % (secs // 3600) if secs % 3600 == 0 else "%dm" % (secs // 60) if secs % 60 == 0 else "%ds" % secs
+    opts = " ".join("%s=%s" % (k, v) for k, v in sorted((e.get("options") or {}).items())
+                    if re.fullmatch(r"[a-z]{1,16}", k) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,40}", str(v)))
+    name = str(e.get("name") or "Event").replace("|", "/").strip()[:40]
+    parts = [name, e.get("kind", "amplified"), dur, event_when(e.get("when")) or "manual"]
+    if opts:
+        parts.append(opts)
+    return " | ".join(parts)
 
 
 def percent(v):
@@ -423,7 +488,15 @@ def problems(c):
     for v in c.all("leaderboard", "line"):
         if board_line(v) is None:
             out.append("[leaderboard] line = %s is not a line Lotus knows" % v)
-    for sec, kinds in (("economy", ECONOMY), ("island", ISLAND)):
+    for k, v in c.section("events"):
+        if k == "event":
+            if event_line(v) is None:
+                out.append("[events] event = %s – write it like: Mountains | amplified | 10m | daily 20:00" % v)
+        elif k not in EVENTS:
+            out.append("[events] %s is not a setting Lotus knows" % k)
+        elif check_value(EVENTS[k], v) is None:
+            out.append("[events] %s = %s is not a valid value" % (k, v))
+    for sec, kinds in (("economy", ECONOMY), ("island", ISLAND), ("welcome", WELCOME), ("chat", CHAT)):
         for k, v in c.section(sec):
             if k not in kinds:
                 out.append("[%s] %s is not a setting Lotus knows" % (sec, k))

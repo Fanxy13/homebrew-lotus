@@ -251,7 +251,7 @@ def resolve(srv, cfg, stats, theme, server_name, address):
         k = br["kind"]
         if k == "text":
             t = br["text"].replace("{server}", _escape(server_name))
-            lines.append(mctext.legacy(t))
+            lines.append(mctext.legacy_keep(t))
         elif k == "space":
             lines.append("")
         elif k == "top":

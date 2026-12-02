@@ -279,6 +279,22 @@ def _code(color, hexes):
     return "§" + nearest(color)
 
 
+PLACEHOLDER = re.compile(r"\{(player|server|online|max|money|world|ping)\}")
+
+
+def legacy_keep(text, hexes=True):
+    """legacy(), with {player} and the like kept whole: a gradient gives each one color, the plugin fills it in"""
+    found = []
+
+    def hold(m):
+        found.append(m.group(0))
+        return chr(0xE000 + len(found) - 1)
+    out = legacy(PLACEHOLDER.sub(hold, str(text or "")), hexes)
+    for i, ph in enumerate(found):
+        out = out.replace(chr(0xE000 + i), ph)
+    return out
+
+
 def legacy(text, hexes=True):
     """The markup as § codes: §x§f§f§8§a§b§4 for hex colors (Paper, Spigot), or the nearest of the 16 colors."""
     chars = parse(text) if isinstance(text, str) else text

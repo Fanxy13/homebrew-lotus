@@ -1,0 +1,47 @@
+# Lotus shop – enchanted books: what the highest level of each enchantment costs, in the server's money.
+# Lower levels cost their share (Sharpness III = 3/5 of Sharpness V). Curses are not sold, and the shop does not
+# buy books back (librarians hand them out cheaply – that would be money from nothing). An enchantment that is not
+# listed here (a new one, or one of a datapack) gets a price from how rare the game makes it.
+# Change the prices of one server on its Economy page in the web panel; this file is Lotus' starting point.
+# enchantment	price
+mending	400
+unbreaking	180
+sharpness	300
+smite	150
+bane_of_arthropods	100
+knockback	90
+fire_aspect	180
+looting	300
+sweeping_edge	150
+efficiency	280
+silk_touch	250
+fortune	400
+power	250
+punch	90
+flame	150
+infinity	280
+protection	280
+fire_protection	120
+blast_protection	140
+projectile_protection	120
+feather_falling	160
+respiration	120
+aqua_affinity	90
+thorns	160
+depth_strider	150
+frost_walker	160
+soul_speed	220
+swift_sneak	300
+luck_of_the_sea	160
+lure	150
+loyalty	180
+impaling	150
+riptide	200
+channeling	220
+multishot	160
+piercing	110
+quick_charge	160
+density	200
+breach	200
+wind_burst	300
+lunge	160
