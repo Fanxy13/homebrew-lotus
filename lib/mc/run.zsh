@@ -59,9 +59,11 @@ bridge() {
   local tmp=$s/bridge-build what="ping and TPS show in the control center, the map, the leaderboard and titles in the web panel"
   rm -rf -- $tmp; mkdir -p $tmp/classes
   # with PlaceholderAPI: its expansion too – and without it when that does not build
+  local main=lotus.bridge.LotusPlugin
   if (( ${#papi} )) && $javac -nowarn -proc:none -encoding UTF-8 -d $tmp/classes -cp ${(j.:.)cp}:$papi[1] $srcs $src/papi/*.java(N) > $tmp/javac.log 2>&1; then
     :
   elif ! { rm -rf -- $tmp/classes; mkdir -p $tmp/classes; $javac -nowarn -proc:none -encoding UTF-8 -d $tmp/classes -cp ${(j.:.)cp} $srcs > $tmp/javac.log 2>&1; }; then
+    main=lotus.bridge.LotusBridge
     rm -rf -- $tmp/classes; mkdir -p $tmp/classes
     mv -f $tmp/javac.log $tmp/javac-panel.log
     if ! $javac -nowarn -proc:none -encoding UTF-8 -d $tmp/classes -cp ${(j.:.)cp} $src/LotusBridge.java > $tmp/javac.log 2>&1; then
@@ -70,7 +72,8 @@ bridge() {
     fi
     what="ping and TPS show in the control center (the web panel's map, leaderboard and titles need a newer Paper)"
   fi
-  cp $src/plugin.yml $tmp/classes/
+  # the whole plugin starts as LotusPlugin (with the world generator), the part for old servers as LotusBridge
+  sed "s/^main: .*/main: $main/" $src/plugin.yml > $tmp/classes/plugin.yml
   mkdir -p $dir/plugins
   if [[ -x $jdk/jar ]]; then ( cd $tmp/classes && $jdk/jar cf ../LotusBridge.jar . ) >/dev/null 2>&1
   else ( cd $tmp/classes && zip -qr ../LotusBridge.jar . ) >/dev/null 2>&1; fi

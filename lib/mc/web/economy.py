@@ -142,8 +142,13 @@ def category(item):
     return "misc"
 
 
+SMALL_WORDS = {"of", "the", "a", "an", "on", "and", "o"}
+
+
 def nice(item):
-    return " ".join(w.capitalize() for w in item.lower().split("_"))
+    """BANE_OF_ARTHROPODS → Bane of Arthropods"""
+    words = item.lower().split("_")
+    return " ".join(w if i and w in SMALL_WORDS else w.capitalize() for i, w in enumerate(words))
 
 
 def load_base(root):
@@ -163,6 +168,51 @@ def load_base(root):
     except OSError:
         pass
     return out
+
+
+def load_books(root):
+    """data/minecraft/books.tsv → {enchantment: cents of its highest level}"""
+    out = {}
+    try:
+        with open(os.path.join(root, "data", "minecraft", "books.tsv"), encoding="utf-8") as f:
+            for line in f:
+                if not line.strip() or line.startswith("#"):
+                    continue
+                p = line.rstrip("\n").split("\t")
+                if len(p) >= 2:
+                    try:
+                        out[p[0].strip().lower()] = int(round(float(p[1]) * 100))
+                    except ValueError:
+                        pass
+    except OSError:
+        pass
+    return out
+
+
+ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
+
+
+def book_rows(enchantments, books):
+    """Enchanted books for the shop: every level of every enchantment but the curses → {ENCHANTED_BOOK@id:level: row}.
+    The highest level costs what books.tsv says (or, for one it does not know, what its rarity suggests), the lower
+    ones their share. The shop does not buy books back."""
+    rows = {}
+    for e in enchantments or []:
+        key = str(e.get("key") or "")
+        if not key or e.get("curse"):
+            continue
+        eid = key.split(":", 1)[1] if key.startswith("minecraft:") else key
+        top = books.get(eid)
+        if top is None:
+            weight = int(e.get("weight") or 5)
+            top = {10: 6000, 5: 12000, 2: 20000, 1: 30000}.get(weight, 15000) * (3 if e.get("treasure") else 2) // 2
+        hi = max(1, min(10, int(e.get("max") or 1)))
+        for lvl in range(1, hi + 1):
+            cents = max(100, int(round(top * lvl / hi / 100.0)) * 100)
+            name = nice(eid.split(":")[-1]) + ("" if hi == 1 else " " + ROMAN[lvl])
+            rows["ENCHANTED_BOOK@%s:%d" % (eid, lvl)] = {"cat": "books", "buy": cents, "sell": 0, "dupe": False,
+                                                       "name": name + " book", "book": True}
+    return rows
 
 
 def load_items(path):
@@ -277,7 +327,7 @@ def dupe_shares(items, recipes, price, base):
     return share
 
 
-def build(items_doc, base, settings=None, own=None):
+def build(items_doc, base, settings=None, own=None, books=None):
     """→ (rows {ITEM: {"cat", "buy", "sell", "dupe", "name"}}, report). settings: sell (0.3), dupe (0.35), dupes (False:
     the server blocks dupes, nothing counts as duped). own: the server's own prices from the panel
     {ITEM: {"buy": cents|None, "sell": cents|None, "off": bool}}."""
@@ -308,6 +358,7 @@ def build(items_doc, base, settings=None, own=None):
         rows[k] = {"cat": category(k), "buy": buy, "sell": sell, "dupe": f >= 0.5, "name": nice(k)}
         if 0 < f < 1:
             rows[k]["share"] = f
+    rows.update(book_rows(items_doc.get("enchantments") if items_doc else [], books or {}))
     # the server's own prices (and what it took out of the shop)
     for k, o in own.items():
         if k not in rows and o.get("buy") and not RARE.match(k):
@@ -551,7 +602,7 @@ def prices_for(root, srv_dir, v):
     p = paths(srv_dir)
     items_doc = load_items(p["items"])
     rows, rep = build(items_doc, load_base(root), {"sell": conf.percent(v["sell-ratio"]), "dupe": conf.percent(v["dupe-ratio"]),
-                                                   "dupes": conf.yes(v["allow-dupes"])}, load_own(p["own"]))
+                                                   "dupes": conf.yes(v["allow-dupes"])}, load_own(p["own"]), load_books(root))
     rep["version"] = items_doc.get("version") if items_doc else None
     return rows, rep
 
@@ -563,7 +614,8 @@ def rebuild(root, srv_dir, v, force=False):
     if not os.path.isdir(os.path.dirname(p["dir"])):
         return None
     stamp = json.dumps([_mtime(p["items"]), _mtime(p["own"]), _mtime(os.path.join(root, "data", "minecraft", "prices.tsv")),
-                        v["sell-ratio"], v["dupe-ratio"], v["allow-dupes"], 2])
+                        _mtime(os.path.join(root, "data", "minecraft", "books.tsv")),
+                        v["sell-ratio"], v["dupe-ratio"], v["allow-dupes"], 3])
     old = read_json(p["report"])
     if not force and old and old.get("stamp") == stamp and os.path.exists(p["prices"]):
         return None

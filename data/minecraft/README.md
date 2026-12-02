@@ -194,7 +194,9 @@ The last five seconds show as big numbers in the middle of every screen, and the
 | `dupe-limit` | The part of the daily amount for duped things: `1500` |
 
 The shop sells nearly every item of the server, sorted into categories (building blocks, colored blocks,
-decoration, nature, redstone, transport, food, tools and armor, ores, mob drops, Nether and End, utility) –
+decoration, nature, redstone, transport, food, tools and armor, ores, mob drops, Nether and End, utility,
+enchanted books – every level of every enchantment but the curses, priced by [`books.tsv`](books.tsv); the shop
+does not buy books back) –
 without the really rare ones (elytras, netherite, beacons, totems, spawn eggs, music discs …). Raw things cost
 what [`prices.tsv`](prices.tsv) says; everything crafted, smelted or cut gets its price from the server's own
 recipes (the ingredients plus 5 %). Change a price on the panel's *Economy* page – what is made from it follows.
@@ -214,8 +216,8 @@ paid, and the daily amounts keep farms and trading halls from printing money wit
 | `design` | `lotus-pond`, `sky-garden`, `cherry-hill`, `cozy-camp`, `crystal-isle`, `platform` (3 × 3, to build your own) – or one you uploaded |
 | `height` | The island's lowest block: `200` |
 | `x`, `z` | The point it floats over – without them, the world's spawn |
-| `elytra` | on / off – the spawn elytra: jump off and press space to glide, F once for a boost, landing ends it |
-| `boost` | How strong the boost is: `1.6` |
+| `elytra` | on / off – the spawn elytra: jump off and press space twice – an invisible elytra takes the chest slot, F gives one strong boost with fireworks, and on landing it is gone and the chest slot is as it was |
+| `boost` | How strong the boost is: `2.2` |
 | `rescue` | on / off – who falls off without flying lands on the island again |
 | `always` | on / off – everyone respawns on the island, also with a bed |
 | `build` | Counts up to build the island again (the panel's *Build again*) |
@@ -224,6 +226,52 @@ The designs are Litematica schematics (`.litematic`): Lotus' own in [`islands/`]
 `scripts/make-islands.py`, and any other you upload on the panel's *Island* page. Only creative mode changes the
 island; the spawn is always on it, and `/spawn` leads back. On `platform`, everything within 48 blocks is
 protected too – build your island around the 3 × 3 in creative mode.
+
+## [events] – world events
+
+| Key | |
+|---|---|
+| `on` | on / off – the Lotus plugin makes the overworld's new land (it writes `generator: LotusBridge:events` into `bukkit.yml`; counts from the next start). It leaves a world alone that another plugin makes |
+| `announce` | on / off – big text when an event begins and ends |
+| `bar` | on / off – a bar with the time left at the top of every screen |
+| `event` | `name \| kind \| how long \| when \| options` – repeat it, one event a line |
+
+For as long as an event runs, every chunk that is made new is made differently; the land that is there stays as it
+is. Without an event, Minecraft makes everything as always.
+
+| Kind | New land is | Options |
+|---|---|---|
+| `amplified` | towering mountains and deep valleys, with caves, ores and trees | `height=1.0` (0.3–2) |
+| `superflat` | flat land | `height=64`, `top=grass_block` (sand, snow_block, moss_block …), `trees=off` |
+| `islands` | islands in the sky, nothing below them | `height=130`, `size=0.5` (how much of the sky) |
+| `biome` | Minecraft's land, all one biome | `biome=cherry_grove` (mushroom_fields, desert, ice_spikes …) |
+| `flood` | Minecraft's land under water | `level=120` |
+| `void` | nothing at all – who walks into it falls | |
+
+When: `manual` (the panel's *Start now*), `daily 20:00`, or `every 3h`.
+
+```ini
+[events]
+on = on
+event = Mountain madness | amplified | 10m | daily 20:00 | height=1.4
+event = Cherry blossom | biome | 15m | every 3h | biome=cherry_grove
+```
+
+## [welcome] – who joins is greeted
+
+| Key | |
+|---|---|
+| `on` | on / off |
+| `title`, `subtitle` | Big text, and the line under it – `{player}`, `{server}`, `{online}`, `{money}` are filled in |
+| `first-title`, `first-subtitle` | The same, for someone who joins for the first time |
+| `chat` | A line in the chat |
+| `sound` | on / off |
+
+## [chat]
+
+| Key | |
+|---|---|
+| `plugin-messages` | `admins` (only operators see what other plugins announce to everyone – players with the permission `lotus.pluginmessages` too) or `everyone` |
 
 ## [dashboard]
 

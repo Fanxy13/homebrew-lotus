@@ -1,8 +1,9 @@
 // lotus – the spawn island in the sky: built from a Litematica schematic chosen in the web panel (panel.json,
 // "island"), protected (only a player in creative mode can change it), the spawn of everyone (also after death,
 // when the panel says "always"), a way back up for whoever falls off without flying, /spawn, and the spawn elytra
-// known from CraftAttack: jump off the island and press space – you glide without an elytra, F gives one boost,
-// and landing ends it (without fall damage).
+// known from CraftAttack: jump off the island and press space twice – an invisible elytra takes the chest slot (what
+// was there is kept, also in the player's data in case the server stops), F gives one strong boost with fireworks,
+// and on landing the elytra is gone at once and the chest slot as it was (no fall damage).
 package lotus.bridge;
 
 import com.google.gson.Gson;
@@ -58,6 +59,20 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.NamespacedKey;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.Equippable;
+import net.kyori.adventure.text.Component;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.Vector;
 
@@ -68,7 +83,7 @@ final class Island implements Listener, TabExecutor {
 
   // what the panel wants
   boolean on = false, elytra = true, rescue = true, always = true;
-  double boost = 1.6;
+  double boost = 2.2;
   String file = null;
   int height = 200, generation = 0;
   int margin = 1;               // how far around the built island it is protected (more for an island of one's own)
@@ -84,21 +99,31 @@ final class Island implements Listener, TabExecutor {
   private final Map<UUID, Boolean> gliders = new HashMap<>();   // uuid → boost still there
   private final Map<UUID, Long> landed = new HashMap<>();
   private final Set<UUID> hinted = new HashSet<>();
+  private final Map<UUID, ItemStack> saved = new HashMap<>();    // the chest slot before the spawn elytra
+  private final Map<UUID, Integer> trail = new HashMap<>();       // glide ticks of firework sparks after a boost
+  private final NamespacedKey wingsKey, chestKey;
   private boolean commands = false;
 
   Island(JavaPlugin plugin, Path dir) {
     this.plugin = plugin;
     this.dir = dir;
+    wingsKey = new NamespacedKey(plugin, "spawn_elytra");
+    chestKey = new NamespacedKey(plugin, "spawn_elytra_chest");
   }
 
   void start() {
     Bukkit.getPluginManager().registerEvents(this, plugin);
-    readBuilt();
+    // the plugin starts before the worlds are there – the island is read once they are
+    Bukkit.getScheduler().runTask(plugin, this::readBuilt);
     Bukkit.getScheduler().runTaskTimer(plugin, this::zone, 40L, 5L);
     Bukkit.getScheduler().runTaskTimer(plugin, this::glideTick, 41L, 2L);
   }
 
   void stop() {
+    for (UUID id : new ArrayList<>(gliders.keySet())) {
+      Player p = Bukkit.getPlayer(id);
+      if (p != null) land(p);
+    }
     for (UUID id : new ArrayList<>(granted)) {
       Player p = Bukkit.getPlayer(id);
       if (p != null && survival(p)) p.setAllowFlight(false);
@@ -358,12 +383,14 @@ final class Island implements Listener, TabExecutor {
   @EventHandler
   public void onJoin(PlayerJoinEvent e) {
     Player p = e.getPlayer();
+    restoreSaved(p);
     if (on && spawn != null && !p.hasPlayedBefore()) Bukkit.getScheduler().runTask(plugin, () -> p.teleport(spawn));
   }
 
   @EventHandler
   public void onQuit(PlayerQuitEvent e) {
     UUID id = e.getPlayer().getUniqueId();
+    if (gliders.containsKey(id)) land(e.getPlayer());
     if (granted.remove(id) && survival(e.getPlayer())) e.getPlayer().setAllowFlight(false);
     gliders.remove(id);
     hinted.remove(id);
@@ -424,7 +451,7 @@ final class Island implements Listener, TabExecutor {
           p.setAllowFlight(true);
           granted.add(id);
         }
-        if (hinted.add(id)) p.sendActionBar(Economy.LEGACY.deserialize("§7Jump off the island and press §fspace §7to fly · §fF §7for a boost"));
+        if (hinted.add(id)) p.sendActionBar(Economy.LEGACY.deserialize("§7Jump off the island and press §fspace twice §7to glide · §fF §7for a boost"));
       } else if (!in && granted.contains(id) && !gliders.containsKey(id)) {
         granted.remove(id);
         hinted.remove(id);
@@ -439,13 +466,123 @@ final class Island implements Listener, TabExecutor {
     if (!granted.contains(p.getUniqueId()) || !survival(p)) return;
     e.setCancelled(true);
     if (!e.isFlying() || p.isOnGround() || !on || !elytra) return;
-    // space in the air: glide
+    // space in the air: the invisible elytra, and glide
     granted.remove(p.getUniqueId());
     p.setAllowFlight(false);
     gliders.put(p.getUniqueId(), true);
-    p.setGliding(true);
+    takeOff(p);
     p.setVelocity(p.getVelocity().add(p.getLocation().getDirection().multiply(0.6)));
     p.playSound(p.getLocation(), Sound.ITEM_ELYTRA_FLYING, 0.5f, 1.2f);
+  }
+
+  // an elytra nobody sees: it glides like one, but has no model (equippable without an asset) – and is never kept
+  private ItemStack wings() {
+    ItemStack w = ItemStack.of(Material.ELYTRA);
+    w.setData(DataComponentTypes.EQUIPPABLE, Equippable.equippable(EquipmentSlot.CHEST).dispensable(false).swappable(false)
+        .damageOnHurt(false).build());
+    w.setData(DataComponentTypes.UNBREAKABLE);
+    w.setData(DataComponentTypes.ITEM_NAME, Component.text("Spawn elytra"));
+    ItemMeta m = w.getItemMeta();
+    m.getPersistentDataContainer().set(wingsKey, PersistentDataType.BYTE, (byte) 1);
+    w.setItemMeta(m);
+    return w;
+  }
+
+  private boolean isWings(ItemStack it) {
+    return it != null && it.getType() == Material.ELYTRA && it.hasItemMeta()
+        && it.getItemMeta().getPersistentDataContainer().has(wingsKey, PersistentDataType.BYTE);
+  }
+
+  private void takeOff(Player p) {
+    PlayerInventory inv = p.getInventory();
+    ItemStack chest = inv.getChestplate();
+    if (!isWings(chest)) {
+      ItemStack keep = chest == null || chest.getType().isAir() ? new ItemStack(Material.AIR) : chest.clone();
+      saved.put(p.getUniqueId(), keep);
+      // in the player's own data too: when the server stops in the middle of a flight, the chest slot comes back
+      p.getPersistentDataContainer().set(chestKey, PersistentDataType.BYTE_ARRAY, keep.getType().isAir() ? new byte[0] : keep.serializeAsBytes());
+      inv.setChestplate(wings());
+    }
+    p.setGliding(true);
+  }
+
+  // landed (or left, or died): the elytra goes, the chest slot is as it was
+  private void land(Player p) {
+    UUID id = p.getUniqueId();
+    gliders.remove(id);
+    trail.remove(id);
+    PlayerInventory inv = p.getInventory();
+    ItemStack keep = saved.remove(id);
+    if (isWings(inv.getChestplate())) inv.setChestplate(keep == null || keep.getType().isAir() ? null : keep);
+    for (int i = 0; i < inv.getSize(); i++) if (isWings(inv.getItem(i))) inv.setItem(i, null);
+    p.getPersistentDataContainer().remove(chestKey);
+    if (p.isGliding()) p.setGliding(false);
+    p.setFallDistance(0);
+  }
+
+  private void restoreSaved(Player p) {
+    PersistentDataContainer pdc = p.getPersistentDataContainer();
+    byte[] b = pdc.get(chestKey, PersistentDataType.BYTE_ARRAY);
+    PlayerInventory inv = p.getInventory();
+    boolean had = false;
+    for (int i = 0; i < inv.getSize(); i++) {
+      if (isWings(inv.getItem(i))) {
+        inv.setItem(i, null);
+        had = true;
+      }
+    }
+    if (isWings(inv.getChestplate())) {
+      inv.setChestplate(null);
+      had = true;
+    }
+    if (b == null) return;
+    pdc.remove(chestKey);
+    if (b.length == 0) return;
+    ItemStack keep;
+    try {
+      keep = ItemStack.deserializeBytes(b);
+    } catch (RuntimeException e) {
+      return;
+    }
+    if (inv.getChestplate() == null || inv.getChestplate().getType().isAir()) inv.setChestplate(keep);
+    else for (ItemStack left : inv.addItem(keep).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
+    if (had) plugin.getLogger().info("Spawn elytra: " + p.getName() + "'s chest slot is back (the server stopped during a flight)");
+  }
+
+  @EventHandler(priority = EventPriority.HIGHEST)
+  public void onWingsClick(InventoryClickEvent e) {
+    if (isWings(e.getCurrentItem()) || isWings(e.getCursor())) e.setCancelled(true);
+    else if (e.getClick() == org.bukkit.event.inventory.ClickType.NUMBER_KEY && e.getWhoClicked() instanceof Player
+        && isWings(((Player) e.getWhoClicked()).getInventory().getItem(e.getHotbarButton()))) e.setCancelled(true);
+  }
+
+  @EventHandler(priority = EventPriority.HIGHEST)
+  public void onWingsDrag(InventoryDragEvent e) {
+    if (isWings(e.getOldCursor())) e.setCancelled(true);
+  }
+
+  @EventHandler(priority = EventPriority.HIGHEST)
+  public void onWingsDrop(PlayerDropItemEvent e) {
+    if (isWings(e.getItemDrop().getItemStack())) e.setCancelled(true);
+  }
+
+  @EventHandler(priority = EventPriority.HIGH)
+  public void onDeath(PlayerDeathEvent e) {
+    Player p = e.getPlayer();
+    UUID id = p.getUniqueId();
+    e.getDrops().removeIf(this::isWings);
+    if (!gliders.containsKey(id) && !saved.containsKey(id)) return;
+    ItemStack keep = saved.remove(id);
+    gliders.remove(id);
+    trail.remove(id);
+    p.getPersistentDataContainer().remove(chestKey);
+    PlayerInventory inv = p.getInventory();
+    if (e.getKeepInventory()) {
+      if (isWings(inv.getChestplate())) inv.setChestplate(keep == null || keep.getType().isAir() ? null : keep);
+    } else {
+      if (isWings(inv.getChestplate())) inv.setChestplate(null);
+      if (keep != null && !keep.getType().isAir()) e.getDrops().add(keep);
+    }
   }
 
   @EventHandler(priority = EventPriority.HIGH)
@@ -465,10 +602,15 @@ final class Island implements Listener, TabExecutor {
     e.setCancelled(true);
     if (!left) return;
     gliders.put(p.getUniqueId(), false);
+    // one strong push where the player looks – and fireworks
     Vector v = p.getLocation().getDirection().multiply(boost);
     p.setVelocity(v);
-    p.getWorld().spawnParticle(Particle.FIREWORK, p.getLocation(), 12, 0.2, 0.2, 0.2, 0.05);
-    p.playSound(p.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 0.8f, 1f);
+    Location at = p.getLocation().add(0, 0.6, 0);
+    p.getWorld().spawnParticle(Particle.FIREWORK, at, 45, 0.35, 0.35, 0.35, 0.12);
+    p.getWorld().spawnParticle(Particle.FLASH, at, 1);
+    p.getWorld().playSound(at, Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 1f, 1f);
+    p.getWorld().playSound(at, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 0.6f, 1.2f);
+    trail.put(p.getUniqueId(), 14);
   }
 
   private void glideTick() {
@@ -480,12 +622,17 @@ final class Island implements Listener, TabExecutor {
         continue;
       }
       if (p.isOnGround() || p.isInWater() || p.isInLava() || !survival(p)) {
-        gliders.remove(id);
         landed.put(id, System.currentTimeMillis());
-        p.setGliding(false);
-        p.setFallDistance(0);
-      } else if (!p.isGliding()) {
-        p.setGliding(true);
+        land(p);
+      } else {
+        if (!p.isGliding()) p.setGliding(true);
+        Integer t = trail.get(id);
+        if (t != null) {
+          // a trail of sparks for a moment after the boost
+          p.getWorld().spawnParticle(Particle.FIREWORK, p.getLocation().add(0, 0.4, 0), 4, 0.15, 0.15, 0.15, 0.02);
+          if (t <= 1) trail.remove(id);
+          else trail.put(id, t - 1);
+        }
       }
     }
   }

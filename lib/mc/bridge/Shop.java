@@ -33,13 +33,14 @@ final class Shop implements Listener {
       {"nature", "Nature", "OAK_SAPLING"}, {"redstone", "Redstone", "REDSTONE"}, {"transport", "Transport", "MINECART"},
       {"food", "Food and farming", "BREAD"}, {"tools", "Tools and combat", "IRON_PICKAXE"}, {"ores", "Ores and materials", "DIAMOND"},
       {"mobs", "Mob drops and brewing", "BONE"}, {"nether", "Nether and End", "NETHERRACK"}, {"utility", "Workstations and storage", "CRAFTING_TABLE"},
-      {"misc", "Everything else", "CHEST"},
+      {"books", "Enchanted books", "ENCHANTED_BOOK"}, {"misc", "Everything else", "CHEST"},
   };
 
   static final class Menu implements InventoryHolder {
     final String kind;     // "main", "cat", "sell"
     final String cat;
     final int page;
+    final List<Economy.Price> shown = new ArrayList<>();   // what a category page shows, slot by slot
     Inventory inv;
 
     Menu(String kind, String cat, int page) {
@@ -118,7 +119,7 @@ final class Shop implements Listener {
 
   private void openCategory(Player p, String cat, int page) {
     List<Economy.Price> list = new ArrayList<>(eco.byCategory.getOrDefault(cat, new ArrayList<>()));
-    list.sort(Comparator.comparing(x -> x.item.name()));
+    list.sort(Comparator.comparing((Economy.Price x) -> x.enchant != null ? x.enchant.getKey().getKey() : x.item.name()).thenComparingInt(x -> x.level));
     int pages = Math.max(1, (list.size() + 44) / 45);
     page = Math.max(0, Math.min(pages - 1, page));
     Menu m = new Menu("cat", cat, page);
@@ -126,6 +127,18 @@ final class Shop implements Listener {
     m.inv = inv;
     for (int i = 0; i < 45 && page * 45 + i < list.size(); i++) {
       Economy.Price pr = list.get(page * 45 + i);
+      m.shown.add(pr);
+      if (pr.enchant != null) {
+        // the book itself, so its tooltip names the enchantment
+        ItemStack b = eco.bookItem(pr);
+        ItemMeta bm = b.getItemMeta();
+        List<net.kyori.adventure.text.Component> bl = new ArrayList<>();
+        bl.add(Economy.LEGACY.deserialize("§r§7Buy §f" + eco.format(pr.buy) + " §8· click"));
+        bm.lore(bl);
+        b.setItemMeta(bm);
+        inv.setItem(i, b);
+        continue;
+      }
       List<String> lore = new ArrayList<>();
       if (pr.buy > 0) lore.add("§7Buy §f" + eco.format(pr.buy) + " §8· left click, shift: " + pr.item.getMaxStackSize());
       if (pr.sell > 0) lore.add("§7Sell §f" + eco.format(pr.sell) + " §8· right click sells all you carry");
@@ -194,6 +207,13 @@ final class Shop implements Listener {
     ItemStack it = e.getCurrentItem();
     if (it == null || it.getType().isAir()) return;
     if (eco.tooFast(p)) return;
+    Economy.Price shownPrice = slot < m.shown.size() ? m.shown.get(slot) : null;
+    if (shownPrice != null && shownPrice.enchant != null) {
+      if (click == ClickType.LEFT || click == ClickType.SHIFT_LEFT) Economy.msg(p, eco.buyBook(p, shownPrice));
+      else Economy.msg(p, "§7The shop sells books, it does not buy them");
+      e.getView().getTopInventory().setItem(49, balanceItem(p));
+      return;
+    }
     Material mat = it.getType();
     if (click == ClickType.LEFT || click == ClickType.SHIFT_LEFT) {
       int n = click == ClickType.SHIFT_LEFT ? mat.getMaxStackSize() : 1;

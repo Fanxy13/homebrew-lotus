@@ -29,6 +29,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
@@ -150,6 +151,85 @@ public final class Panel implements Listener {
     // from another one (it may ask a database)
     if (eco.on ? seconds % 60 == 5 : economy != null && seconds % 300 == 5) money();
     boards();
+    eventBar();
+  }
+
+  // ── World events: the panel says which one runs (EventGenerator makes the land), players see a bar ──
+  private BossBar eventBar = null;
+  private String eventBarId = null;
+
+  private void readEvent(JsonObject e) {
+    try {
+      Class.forName("lotus.bridge.EventGenerator");
+    } catch (ClassNotFoundException x) {
+      return;
+    }
+    if (e == null || !e.has("until") || !e.has("kind")) {
+      EventGenerator.now = null;
+      return;
+    }
+    EventGenerator.Mode cur = EventGenerator.now;
+    String id = str(e, "id", "") + "@" + e.get("until").getAsLong();
+    if (cur != null && (cur.id + "@" + cur.until).equals(id)) return;
+    java.util.Map<String, String> opts = new java.util.HashMap<>();
+    if (e.has("options") && e.get("options").isJsonObject()) {
+      for (java.util.Map.Entry<String, JsonElement> o : e.getAsJsonObject("options").entrySet()) opts.put(o.getKey(), o.getValue().getAsString());
+    }
+    EventGenerator.now = new EventGenerator.Mode(str(e, "id", ""), str(e, "name", "Event"), str(e, "kind", ""), e.get("until").getAsLong(), opts);
+    plugin.getLogger().info("World event: " + str(e, "name", "") + " (" + str(e, "kind", "") + ") until " + new java.util.Date(e.get("until").getAsLong()));
+  }
+
+  private void eventBar() {
+    EventGenerator.Mode m = null;
+    try {
+      m = EventGenerator.now;
+    } catch (NoClassDefFoundError ignored) {
+      return;
+    }
+    JsonObject e = cfg.has("event") && cfg.get("event").isJsonObject() ? cfg.getAsJsonObject("event") : null;
+    boolean show = m != null && System.currentTimeMillis() < m.until && (e == null || !e.has("bar") || e.get("bar").getAsBoolean());
+    if (!show) {
+      if (eventBar != null) {
+        for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(eventBar);
+        eventBar = null;
+        eventBarId = null;
+      }
+      return;
+    }
+    long left = Math.max(0, m.until - System.currentTimeMillis());
+    long total = e != null && e.has("seconds") ? Math.max(1, e.get("seconds").getAsLong()) * 1000 : Math.max(left, 1);
+    long sec = (left + 999) / 1000;
+    String[] cols = colors();
+    Component name = LEGACY.deserialize(Text.hex(cols[0]) + "§l" + m.name + " §7· " + str(e, "line", "new land is different")
+        + " §f" + (sec / 60) + ":" + String.format(Locale.ROOT, "%02d", sec % 60));
+    float progress = Math.max(0f, Math.min(1f, (float) left / total));
+    if (eventBar == null || !m.id.equals(eventBarId)) {
+      if (eventBar != null) for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(eventBar);
+      eventBar = BossBar.bossBar(name, progress, BossBar.Color.PINK, BossBar.Overlay.PROGRESS);
+      eventBarId = m.id;
+    } else {
+      eventBar.name(name);
+      eventBar.progress(progress);
+    }
+    for (Player p : Bukkit.getOnlinePlayers()) p.showBossBar(eventBar);
+  }
+
+  private JsonObject eventState() {
+    JsonObject o = new JsonObject();
+    try {
+      JsonArray w = new JsonArray();
+      for (String n : EventGenerator.worlds) w.add(n);
+      o.add("generator", w);
+      EventGenerator.Mode m = EventGenerator.now;
+      if (m != null) {
+        o.addProperty("id", m.id);
+        o.addProperty("kind", m.kind);
+        o.addProperty("until", m.until);
+        o.addProperty("chunks", m.chunks.get());
+      }
+    } catch (NoClassDefFoundError ignored) {
+    }
+    return o;
   }
 
   // ── Four times a second: the countdown's warnings and its last five seconds ──
@@ -246,6 +326,7 @@ public final class Panel implements Listener {
         shop.commands();
       }
       island.configure(cfg.has("island") && cfg.get("island").isJsonObject() ? cfg.getAsJsonObject("island") : null);
+      readEvent(cfg.has("event") && cfg.get("event").isJsonObject() ? cfg.getAsJsonObject("event") : null);
     } catch (Exception ignored) {
     }
   }
@@ -283,6 +364,45 @@ public final class Panel implements Listener {
   @EventHandler
   public void onQuit(PlayerQuitEvent e) {
     boards.remove(e.getPlayer().getUniqueId());
+  }
+
+  // ── Who joins is greeted: big text, a line in the chat, a sound (panel.json "welcome") ──
+  @EventHandler(priority = EventPriority.MONITOR)
+  public void onWelcome(org.bukkit.event.player.PlayerJoinEvent e) {
+    JsonObject w = cfg.has("welcome") && cfg.get("welcome").isJsonObject() ? cfg.getAsJsonObject("welcome") : null;
+    if (w == null || !w.has("on") || !w.get("on").getAsBoolean()) return;
+    Player p = e.getPlayer();
+    boolean first = !p.hasPlayedBefore();
+    // a moment later: the player's game has loaded the world by then and sees it
+    Bukkit.getScheduler().runTaskLater(plugin, () -> {
+      if (!p.isOnline()) return;
+      String t = fill(str(w, first ? "firstTitle" : "title", ""), p, w), sub = fill(str(w, first ? "firstSubtitle" : "subtitle", ""), p, w);
+      if (!t.isEmpty() || !sub.isEmpty()) {
+        p.showTitle(Title.title(LEGACY.deserialize(t), LEGACY.deserialize(sub),
+            Title.Times.times(Duration.ofMillis(600), Duration.ofMillis(3600), Duration.ofMillis(1000))));
+      }
+      String c = fill(str(w, "chat", ""), p, w);
+      if (!c.isEmpty()) p.sendMessage(LEGACY.deserialize(c));
+      if (!w.has("sound") || w.get("sound").getAsBoolean()) p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.1f);
+    }, 30L);
+  }
+
+  private String fill(String s, Player p, JsonObject w) {
+    if (s.isEmpty()) return s;
+    return s.replace("{player}", p.getName()).replace("{server}", str(w, "server", "the server"))
+        .replace("{online}", String.valueOf(Bukkit.getOnlinePlayers().size())).replace("{max}", String.valueOf(Bukkit.getMaxPlayers()))
+        .replace("{world}", p.getWorld().getName()).replace("{money}", moneyText(p));
+  }
+
+  // ── Messages that other plugins send to everyone: only operators see them (panel.json "chat") ──
+  @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+  public void onBroadcast(org.bukkit.event.server.BroadcastMessageEvent e) {
+    JsonObject c = cfg.has("chat") && cfg.get("chat").isJsonObject() ? cfg.getAsJsonObject("chat") : null;
+    if (c != null && "everyone".equals(str(c, "pluginMessages", "admins"))) return;
+    try {
+      e.getRecipients().removeIf(r -> r instanceof Player && !r.isOp() && !r.hasPermission("lotus.pluginmessages"));
+    } catch (UnsupportedOperationException ignored) {
+    }
   }
 
   // ── inbox/: one-time jobs ──
@@ -571,6 +691,7 @@ public final class Panel implements Listener {
     s.addProperty("lotusEconomy", eco.on);
     s.addProperty("shopItems", eco.prices.size());
     s.add("island", island.state());
+    s.add("events", eventState());
     s.addProperty("online", Bukkit.getOnlinePlayers().size());
     s.addProperty("max", Bukkit.getMaxPlayers());
     JsonArray players = new JsonArray();

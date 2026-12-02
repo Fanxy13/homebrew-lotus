@@ -604,6 +604,11 @@ class Server:
         m = STAMP.match(l)
         if m:
             hms, msg = m.group(1), m.group(2)
+        # Paper 26 and newer write what players see with what it is in front: "System chat: Steve joined the game"
+        sc = re.match(r"(?:System|Player|Disguised) chat: (.*)", msg)
+        if sc:
+            msg = sc.group(1)
+            l = (l[:m.start(2)] if m else "") + msg
         kind = "info"
         if re.search(r"\b(WARN|WARNING)\b", l[:60]):
             kind = "warn"

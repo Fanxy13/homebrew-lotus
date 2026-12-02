@@ -75,6 +75,8 @@ ts 'Done (1.234s)! For help, type "help"'
 ts "Steve joined the game"
 ts "<Steve> hello there"
 ts "Steve has made the advancement [Stone Age]"
+ts $'System chat: \e[38;2;255;255;85mAlex joined the game\e[0m'
+ts $'System chat: Alex has made the advancement \e[38;2;85;255;85m[Diamonds!]\e[0m'
 while read -r line; do
   case $line in
     stop) ts "Stopping server"; exit 0 ;;
@@ -140,8 +142,10 @@ check_eq "start" "$(api -X POST -d '{"action":"start"}' $B/api/servers/survival/
 running() { [[ $(api $B/api/servers/survival | jq_ 'd["state"]') == running ]] }
 check "  it runs" wait_for 10 running
 st=$(api $B/api/servers/survival)
-check_eq "  who is online, from the log" "$(print -r -- $st | jq_ '[p["name"] for p in d["online"]]')" "['Steve']"
-check_eq "  what happened: ready, a join, chat, a goal" "$(print -r -- $st | jq_ '[e["kind"] for e in d["events"]]')" "['ready', 'join', 'chat', 'goal']"
+check_eq "  who is online, from the log (also as Paper 26 writes it: System chat: …)" "$(print -r -- $st | jq_ '[p["name"] for p in d["online"]]')" "['Steve', 'Alex']"
+check_eq "  what happened: ready, a join, chat, a goal – and Alex's join and goal" "$(print -r -- $st | jq_ '[e["kind"] for e in d["events"]]')" "['ready', 'join', 'chat', 'goal', 'join', 'goal']"
+cons=$(api "$B/api/servers/survival/console?since=0")
+check_eq "  the console shows them without System chat: and without color codes" "$(print -r -- $cons | jq_ '[(l["k"], l["t"].split("]: ", 1)[1]) for l in d["lines"] if "Alex" in l["t"]]')" "[('join', 'Alex joined the game'), ('goal', 'Alex has made the advancement [Diamonds!]')]"
 check_eq "  commands can be typed" "$(print -r -- $st | jq_ 'd["canSend"]')" True
 check_eq "a command" "$(api -X POST -d '{"command":"/time set day"}' $B/api/servers/survival/console | jq_ 'd["ok"]')" True
 check "  the server got it" wait_for 5 grep -q "got: time set day" $S/.lotus/console.log
@@ -297,7 +301,10 @@ recipes = [c("OAK_PLANKS", 4, "craft", "OAK_LOG"), c("STICK", 4, "craft", "OAK_P
            {"result": "NAME_TAG", "count": 1, "type": "craft", "inputs": [["IRON_NUGGET"], ["PAPER"]]},
            c("IRON_NUGGET", 9, "craft", "IRON_INGOT"), c("TNT", 1, "craft", *(["GUNPOWDER"] * 5 + ["SAND"] * 4)),
            c("GLASS", 1, "smelt", "SAND")]
-json.dump({"version": "1.21.4", "items": [{"id": i} for i in items], "recipes": recipes}, open(sys.argv[1], "w"))
+ench = [{"key": "minecraft:sharpness", "max": 5, "treasure": False, "curse": False, "weight": 10},
+        {"key": "minecraft:mending", "max": 1, "treasure": True, "curse": False, "weight": 2},
+        {"key": "minecraft:binding_curse", "max": 1, "treasure": True, "curse": True, "weight": 1}]
+json.dump({"version": "1.21.4", "items": [{"id": i} for i in items], "recipes": recipes, "enchantments": ench}, open(sys.argv[1], "w"))
 PY
 prices=$(api $B/api/servers/survival/prices)
 pr() { print -r -- $prices | jq_ "{r['item']: r for r in d['rows']}$1" }
@@ -309,6 +316,9 @@ check_eq "  emeralds do not sell (villagers hand them out)" "$(pr '["EMERALD"]["
 check_eq "  an ore costs more than Fortune III gets out of it" "$(print -r -- $prices | jq_ '[(f["item"], f["price"], f["now"]) for f in d["fixes"] if f["item"] == "LAPIS_ORE"]')" "[('LAPIS_ORE', 'buy', 3411)]"
 check_eq "  without dupes allowed, TNT and sand are no duped things" "$(pr '["TNT"]["dupe"]')" False
 check_has "  prices.tsv for the plugin" "$(<$S/plugins/LotusBridge/economy/prices.tsv)" $'OAK_PLANKS\tbuilding\t53\t15\t'
+check_eq "  enchanted books: every level, no curses, the shop does not buy them back" "$(print -r -- $prices | jq_ '[(r["item"], r["name"], r["buy"], r["sell"]) for r in d["rows"] if r["cat"] == "books"][::2]')" "[('ENCHANTED_BOOK@mending:1', 'Mending book', 40000, 0), ('ENCHANTED_BOOK@sharpness:2', 'Sharpness II book', 12000, 0), ('ENCHANTED_BOOK@sharpness:4', 'Sharpness IV book', 24000, 0)]"
+check_eq "  a book's own price" "$(api -X POST -d '{"item":"ENCHANTED_BOOK@sharpness:5","buy":"99"}' $B/api/servers/survival/prices | jq_ '[r["buy"] for r in d["rows"] if r["item"] == "ENCHANTED_BOOK@sharpness:5"]')" "[9900]"
+api -X POST -d '{"item":"ENCHANTED_BOOK@sharpness:5","reset":true}' $B/api/servers/survival/prices >/dev/null
 own=$(api -X POST -d '{"item":"OAK_LOG","buy":"0.10"}' $B/api/servers/survival/prices)
 check_eq "a price of your own: what is made from it follows" "$(print -r -- $own | jq_ '[r["buy"] for r in d["rows"] if r["item"] in ("OAK_LOG", "OAK_PLANKS")]')" "[10, 3]"
 own=$(api -X POST -d '{"item":"OAK_SLAB","sell":"5"}' $B/api/servers/survival/prices)
@@ -347,6 +357,37 @@ b = {(r.randrange(40), r.randrange(30), r.randrange(40)): r.choice(["minecraft:s
 mx, my, mz = (min(k[i] for k in b) for i in range(3))
 back = litematic.read(litematic.write(b, "t"))["blocks"]
 print(back == {(x - mx, y - my, z - mz): s for (x, y, z), s in b.items()})')" True
+
+# ── world events ──
+check_eq "an event line: name | kind | how long | when | options" "$(pyw 'import conf; e = conf.event_line("Mountains | amplified | 10m | daily 20:00 | height=1.4"); print(e["kind"], e["seconds"], e["when"], e["options"], "|", conf.event_text(e))')" "amplified 600 daily 20:00 {'height': '1.4'} | Mountains | amplified | 10m | daily 20:00 | height=1.4"
+check_eq "  a kind or a plan it does not know is no event" "$(pyw 'import conf; print(conf.event_line("x | nope | 10m"), conf.event_line("x | flood | 10m | weekly"))')" "None None"
+evs=$(api $B/api/servers/survival/events)
+check_eq "events: off, nothing planned, six kinds" "$(print -r -- $evs | jq_ '(d["values"]["on"], d["events"], sorted(d["kinds"]), d["generator"]["set"])')" "('off', [], ['amplified', 'biome', 'flood', 'islands', 'superflat', 'void'], False)"
+print -r -- $'settings:\n  allow-end: true\nworlds:\n  lobby:\n    generator: VoidGen\naliases: now-in-commands.yml' > $S/bukkit.yml
+check_eq "  on: the Lotus plugin makes the overworld's new land (bukkit.yml, from the next start)" "$(api -X POST -d '{"action":"settings","on":true}' $B/api/servers/survival/events | jq_ '(d["values"]["on"], d["generator"]["set"], d["generator"]["active"])')" "('on', True, False)"
+check_eq "  bukkit.yml keeps the rest" "$(sed -n '/^worlds:/,/^aliases/p' $S/bukkit.yml | tr '\n' '|')" "worlds:|  world:|    generator: LotusBridge:events|  lobby:|    generator: VoidGen|aliases: now-in-commands.yml|"
+api -X POST -d '{"action":"settings","on":false}' $B/api/servers/survival/events >/dev/null
+check "  off: Lotus' generator line is gone again" eval '! grep -q LotusBridge $S/bukkit.yml && grep -q VoidGen $S/bukkit.yml'
+print -r -- $'worlds:\n  world:\n    generator: Terra:OVERWORLD' > $S/bukkit.yml
+check_eq "  another plugin's generator is not taken over" "$(api -X POST -d '{"action":"settings","on":true}' $B/api/servers/survival/events | jq_ '(d["error"], d["detail"])')" "('generator', 'Terra:OVERWORLD')"
+check "  and stays" grep -q "generator: Terra:OVERWORLD" $S/bukkit.yml
+rm -f $S/bukkit.yml
+saved=$(api -X POST -d '{"action":"save","events":[{"name":"Mountain madness","kind":"amplified","seconds":600,"when":"daily 20:00","options":{"height":"9"}},{"name":"Flat | land","kind":"superflat","seconds":300,"when":"manual","options":{"top":"sand","nope":"x"}}]}' $B/api/servers/survival/events)
+check_eq "  events saved into lotus.txt, settings within their range" "$(grep '^event = ' $S/lotus.txt | tr '\n' '|')" "event = Mountain madness | amplified | 10m | daily 20:00 | height=2|event = Flat / land | superflat | 5m | manual | top=sand|"
+check "  a planned one knows when it starts next" eval '[[ $(print -r -- $saved | jq_ "d[\"events\"][0][\"next\"] > 0") == True ]]'
+check_eq "  starting one needs a running server" "$(api -X POST -d '{"action":"start","id":"mountain-madness-1"}' $B/api/servers/survival/events | jq_ 'd["error"]')" offline
+check_eq "  daily at a time: due once that day, from that time on" "$(pyw '
+import events, time
+e = {"when": "daily 20:00"}
+lt = time.localtime(); at = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 20, 0, 0, 0, 0, -1))
+print(events.due(e, None, at + 60), events.due(e, at + 30, at + 60), events.due(e, None, at - 60), events.due({"when": "every 3h"}, at, at + 3 * 3600 + 1))')" "True False False True"
+
+# ── the welcome, and messages of plugins ──
+api -X POST -d '{"welcome":{"title":"<gradient:#ff0000:#0000ff>Hi {player}!</gradient>","chat":"&7{player} is here"}}' $B/api/servers/survival/look >/dev/null
+check_has "a welcome for who joins: in lotus.txt" "$(<$S/lotus.txt)" "title = <gradient:#ff0000:#0000ff>Hi {player}!</gradient>"
+check "  for the plugin: {player} stays whole in a gradient, for it to fill in" wait_for 4 eval '[[ $(jq_ "d[\"welcome\"][\"title\"]" < $pj) == *"{player}"* && $(jq_ "d[\"welcome\"][\"on\"]" < $pj) == True ]]'
+check_eq "  messages of other plugins: only admins see them" "$(jq_ 'd["chat"]["pluginMessages"]' < $pj)" admins
+check_eq "  or everyone (Settings)" "$(api -X POST -d '{"plugin-messages":"everyone"}' $B/api/servers/survival/settings | jq_ 'd["bad"]') $(grep '^plugin-messages' $S/lotus.txt)" "{} plugin-messages = everyone"
 
 # ── a new server, from the setup ──
 preset=$(<$LOTUS_ROOT/data/minecraft/presets/pvp.txt)

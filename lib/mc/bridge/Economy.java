@@ -69,13 +69,21 @@ final class Economy implements TabExecutor {
     final long buy;      // cents, 0 = not for sale
     final long sell;     // cents, 0 = the shop does not take it
     final boolean dupe;  // dupers or villagers hand it out without end: it sells on the smaller daily amount
+    final org.bukkit.enchantments.Enchantment enchant;   // an enchanted book: its enchantment and level
+    final int level;
 
     Price(Material item, String category, long buy, long sell, boolean dupe) {
+      this(item, category, buy, sell, dupe, null, 0);
+    }
+
+    Price(Material item, String category, long buy, long sell, boolean dupe, org.bukkit.enchantments.Enchantment enchant, int level) {
       this.item = item;
       this.category = category;
       this.buy = buy;
       this.sell = sell;
       this.dupe = dupe;
+      this.enchant = enchant;
+      this.level = level;
     }
   }
 
@@ -84,6 +92,7 @@ final class Economy implements TabExecutor {
   private final Gson gson = new Gson();
   final Map<UUID, Long> balances = new HashMap<>();
   final Map<Material, Price> prices = new EnumMap<>(Material.class);
+  final List<Price> books = new ArrayList<>();
   final Map<String, List<Price>> byCategory = new LinkedHashMap<>();
   private final Map<UUID, long[]> soldToday = new HashMap<>();   // cents sold today: {everything, dupe items}
   private final Map<UUID, Long> lastAct = new HashMap<>();
@@ -695,12 +704,21 @@ final class Economy implements TabExecutor {
     if (stamp == pricesStamp) return;
     pricesStamp = stamp;
     prices.clear();
+    books.clear();
     byCategory.clear();
     try {
       for (String line : Files.readAllLines(f, StandardCharsets.UTF_8)) {
         if (line.isEmpty() || line.startsWith("#")) continue;
         String[] p = line.split("\t");
         if (p.length < 4) continue;
+        if (p[0].startsWith("ENCHANTED_BOOK@")) {
+          Price b = book(p);
+          if (b != null) {
+            books.add(b);
+            byCategory.computeIfAbsent(p[1], k -> new ArrayList<>()).add(b);
+          }
+          continue;
+        }
         Material m = Material.matchMaterial(p[0]);
         if (m == null || !m.isItem()) continue;
         long buy = Long.parseLong(p[2]), sell = Long.parseLong(p[3]);
@@ -713,6 +731,44 @@ final class Economy implements TabExecutor {
     } catch (IOException | RuntimeException e) {
       plugin.getLogger().warning("economy/prices.tsv: " + e);
     }
+  }
+
+  // ENCHANTED_BOOK@sharpness:5 (or @namespace:name:level) → the book's price, or null
+  private static Price book(String[] p) {
+    String id = p[0].substring("ENCHANTED_BOOK@".length());
+    int cut = id.lastIndexOf(':');
+    if (cut <= 0) return null;
+    int level;
+    try {
+      level = Integer.parseInt(id.substring(cut + 1));
+    } catch (NumberFormatException e) {
+      return null;
+    }
+    String name = id.substring(0, cut);
+    org.bukkit.NamespacedKey key = name.contains(":") ? org.bukkit.NamespacedKey.fromString(name) : org.bukkit.NamespacedKey.minecraft(name);
+    org.bukkit.enchantments.Enchantment en = key == null ? null : org.bukkit.Registry.ENCHANTMENT.get(key);
+    if (en == null || level < 1 || level > Math.max(en.getMaxLevel(), 10)) return null;
+    long buy = Math.max(0, Long.parseLong(p[2]));
+    return buy > 0 ? new Price(Material.ENCHANTED_BOOK, p[1], buy, 0, false, en, level) : null;
+  }
+
+  ItemStack bookItem(Price pr) {
+    ItemStack it = new ItemStack(Material.ENCHANTED_BOOK);
+    org.bukkit.inventory.meta.EnchantmentStorageMeta m = (org.bukkit.inventory.meta.EnchantmentStorageMeta) it.getItemMeta();
+    m.addStoredEnchant(pr.enchant, pr.level, true);
+    it.setItemMeta(m);
+    return it;
+  }
+
+  // a book from the shop (the shop does not buy books back) → a message for the player
+  String buyBook(Player p, Price pr) {
+    if (!on || pr == null || pr.enchant == null || pr.buy <= 0) return "§cThe shop does not sell that";
+    if (p.getInventory().firstEmpty() < 0) return "§cNo room in your inventory";
+    if (balance(p.getUniqueId()) < pr.buy) return "§cYou need §f" + format(pr.buy) + " §c– you have §f" + format(balance(p.getUniqueId()));
+    if (!add(p.getUniqueId(), -pr.buy)) return "§cThat did not work";
+    p.getInventory().addItem(bookItem(pr));
+    log("buy", p, "ENCHANTED_BOOK@" + pr.enchant.getKey().getKey() + ":" + pr.level + " x1", -pr.buy);
+    return "§7Bought a book for §c" + format(pr.buy);
   }
 
   // every item and every recipe, for the panel's price builder (lib/mc/web/economy.py)
@@ -743,6 +799,21 @@ final class Economy implements TabExecutor {
       if (o != null) recipes.add(o);
     }
     out.add("recipes", recipes);
+    // the enchantments, for the books: how high they go, how rare the game makes them
+    JsonArray ench = new JsonArray();
+    try {
+      for (org.bukkit.enchantments.Enchantment en : org.bukkit.Registry.ENCHANTMENT) {
+        JsonObject o = new JsonObject();
+        o.addProperty("key", en.getKey().toString());
+        o.addProperty("max", en.getMaxLevel());
+        o.addProperty("treasure", en.isTreasure());
+        o.addProperty("curse", en.isCursed());
+        o.addProperty("weight", en.getWeight());
+        ench.add(o);
+      }
+    } catch (Throwable ignored) {
+    }
+    out.add("enchantments", ench);
     String text = gson.toJson(out);
     Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> write("items.json", text));
   }
