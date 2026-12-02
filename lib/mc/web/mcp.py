@@ -268,7 +268,7 @@ def call(panel, name, a):
         return {"ok": True, "restart": c.get("schedule", "restart")}
     if name == "get_leaderboard":
         panel.sync(srv, force=True)
-        st = panel.stats.setdefault(srv.id, board.Stats(srv))
+        st = panel.board_stats(srv)
         data = st.all()
         return {"show": conf.yes(srv.cfg.get("leaderboard", "show", "off")),
                 "title": srv.cfg.get("leaderboard", "title"),

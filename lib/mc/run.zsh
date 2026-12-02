@@ -34,11 +34,12 @@ java_bin() {
 }
 
 # LotusBridge: built once per source and server version, kept in plugins/LotusBridge.jar. All of lib/mc/bridge
-# first; a server whose API is too old for the web panel's part gets LotusBridge.java alone.
+# first (with Lotus' placeholders when PlaceholderAPI is on the server); a server whose API is too old for the web
+# panel's part gets LotusBridge.java alone.
 bridge() {
   local src=$root/lib/mc/bridge stamp=$s/bridge
-  local -a srcs=($src/*.java(N))
-  local want="$(cat $srcs $src/plugin.yml | cksum) ${$(cksum < $dir/server.jar)[1]}"
+  local -a srcs=($src/*.java(N)) papi=($dir/plugins/PlaceholderAPI*.jar(N[1]))
+  local want="$(cat $srcs $src/papi/*.java(N) $src/plugin.yml | cksum) ${$(cksum < $dir/server.jar)[1]} ${papi:t}"
   [[ -f $dir/plugins/LotusBridge.jar && -r $stamp && $(<$stamp) == $want ]] && return 0
   # it failed for this source and server before: not again on every start
   [[ -r $stamp && $(<$stamp) == "failed $want" ]] && return 1
@@ -57,7 +58,10 @@ bridge() {
   (( ${#cp} )) || { note "Ping and TPS: Paper's libraries are missing – skipped"; rm -f $stamp; return 1 }
   local tmp=$s/bridge-build what="ping and TPS show in the control center, the map, the leaderboard and titles in the web panel"
   rm -rf -- $tmp; mkdir -p $tmp/classes
-  if ! $javac -nowarn -proc:none -encoding UTF-8 -d $tmp/classes -cp ${(j.:.)cp} $srcs > $tmp/javac.log 2>&1; then
+  # with PlaceholderAPI: its expansion too – and without it when that does not build
+  if (( ${#papi} )) && $javac -nowarn -proc:none -encoding UTF-8 -d $tmp/classes -cp ${(j.:.)cp}:$papi[1] $srcs $src/papi/*.java(N) > $tmp/javac.log 2>&1; then
+    :
+  elif ! { rm -rf -- $tmp/classes; mkdir -p $tmp/classes; $javac -nowarn -proc:none -encoding UTF-8 -d $tmp/classes -cp ${(j.:.)cp} $srcs > $tmp/javac.log 2>&1; }; then
     rm -rf -- $tmp/classes; mkdir -p $tmp/classes
     mv -f $tmp/javac.log $tmp/javac-panel.log
     if ! $javac -nowarn -proc:none -encoding UTF-8 -d $tmp/classes -cp ${(j.:.)cp} $src/LotusBridge.java > $tmp/javac.log 2>&1; then

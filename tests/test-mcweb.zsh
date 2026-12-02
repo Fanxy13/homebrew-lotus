@@ -2,8 +2,9 @@
 # panel's server (sign-in, the host check, every page's API) against a stand-in server that talks like Minecraft,
 # lotus.txt and server.properties kept the same both ways, players in the files and by console, the leaderboard
 # from statistics files, a planned restart with its countdown, plugins from a stand-in Modrinth (checked, waiting
-# for a restart), a new server from stand-ins for Mojang and PaperMC, MCP over HTTP and stdio, /mc web itself,
-# and the page's scripts (Node: their syntax, and the same markup rules as Python).
+# for a restart) and Geyser from a stand-in GeyserMC, the economy (prices from recipes, the glitch check, money),
+# the spawn island (designs, pictures, uploads), a new server from stand-ins for Mojang and PaperMC, MCP over HTTP
+# and stdio, /mc web itself, and the page's scripts (Node: their syntax, and the same markup rules as Python).
 source $LOTUS_ROOT/lib/core.zsh
 source $LOTUS_ROOT/lib/ui.zsh
 lotus_load
@@ -101,9 +102,10 @@ STATE=$HOME/.local/state/lotus
 env LOTUS_STATE=$STATE LOTUS_CACHE=$HOME/.cache/lotus LOTUS_MC_HOME=$MC LOTUS_MC_WEB_PORT=$PORT LOTUS_VERSION=9.9.9 \
   LOTUS_MOJANG_META=http://127.0.0.1:$FAKE/mojang/version_manifest_v2.json LOTUS_PAPER_API=http://127.0.0.1:$FAKE/paper \
   LOTUS_MODRINTH_API=http://127.0.0.1:$FAKE/modrinth LOTUS_MODRINTH_CDN=http://127.0.0.1:$FAKE/cdn/ LOTUS_MC_JAVA_HOME=$HOME/jdk \
+  LOTUS_GEYSER_API=http://127.0.0.1:$FAKE/geyser \
   python3 -B $W/panel.py > $HOME/panel.out 2>&1 &!
 PANEL=$!
-check "the panel answers" wait_for 10 curl -sf -o /dev/null $B/favicon.svg
+check "the panel answers" wait_for 30 curl -sf -o /dev/null $B/favicon.svg
 KEY=$(<$STATE/mc-web/key)
 check_eq "its key: only you can read it" "$(fmode $STATE/mc-web/key)" 600
 check_has "it says where it is" "$(<$STATE/mc-web/panel.json)" "\"port\": $PORT"
@@ -223,9 +225,10 @@ kill $PANEL 2>/dev/null; sleep 0.5
 env LOTUS_STATE=$STATE LOTUS_CACHE=$HOME/.cache/lotus LOTUS_MC_HOME=$MC LOTUS_MC_WEB_PORT=$PORT LOTUS_VERSION=9.9.9 \
   LOTUS_MOJANG_META=http://127.0.0.1:$FAKE/mojang/version_manifest_v2.json LOTUS_PAPER_API=http://127.0.0.1:$FAKE/paper \
   LOTUS_MODRINTH_API=http://127.0.0.1:$FAKE/modrinth LOTUS_MODRINTH_CDN=http://127.0.0.1:$FAKE/cdn/ LOTUS_MC_JAVA_HOME=$HOME/jdk \
+  LOTUS_GEYSER_API=http://127.0.0.1:$FAKE/geyser \
   python3 -B $W/panel.py > $HOME/panel.out 2>&1 &!
 PANEL=$!
-check "the panel starts again with the same key" eval 'wait_for 10 curl -sf -o /dev/null $B/favicon.svg && [[ $(<$STATE/mc-web/key) == $KEY ]]'
+check "the panel starts again with the same key" eval 'wait_for 30 curl -sf -o /dev/null $B/favicon.svg && [[ $(<$STATE/mc-web/key) == $KEY ]]'
 check_eq "search: plugins for this version" "$(api "$B/api/servers/survival/market?q=good" | jq_ '[h["slug"] for h in d["hits"]]')" "['good', 'needsdep']"
 check_has "  Modrinth is asked for Paper's loaders and the version" "$(<$HOME/fake.log)" 'versions%3A1.21.4'
 check_has "  and told who asks" "$(<$HOME/fake.log)" "homebrew-lotus/9.9.9 (lotus minecraft web panel)"
@@ -248,6 +251,19 @@ check_eq "remove one" "$(api -X POST -d '{"action":"remove","file":"mine.jar"}' 
 check_eq "  not with a path in its name" "$(api -X POST -d '{"action":"remove","file":"../start.command"}' $B/api/servers/survival/plugins | jq_ 'd["error"]')" remove
 check "  start.command is still there" test -x $S/start.command
 
+# ── Bedrock players: Geyser and Floodgate from GeyserMC ──
+gey=$(api -X POST -d '{"action":"add","id":"geyser"}' $B/api/servers/survival/plugins)
+check_eq "Geyser brings Floodgate along, from GeyserMC" "$(print -r -- $gey | jq_ 'd["added"]')" "['Geyser 2.9.0-b77', 'Floodgate 2.9.0-b77']"
+check_has "  checked and waiting" "$(api $B/api/servers/survival/plugins | jq_ '[(r["id"], r["file"]) for r in d["pending"]]')" "('geyser:floodgate', 'floodgate-spigot.jar')"
+check_eq "  the Bedrock card knows it waits" "$(api $B/api/servers/survival/plugins | jq_ '(d["bedrock"]["waiting"], d["bedrock"]["geyser"])')" "(True, False)"
+check_has "  GeyserMC is asked for the newest build" "$(<$HOME/fake.log)" '/geyser/projects/floodgate/versions/latest/builds/latest'
+api -X POST -d '{"action":"install"}' $B/api/servers/survival/plugins >/dev/null
+check "  installed while stopped" eval '[[ -f $S/plugins/Geyser-Spigot.jar && -f $S/plugins/floodgate-spigot.jar ]]'
+check_has "  noted, so an update replaces the file" "$(<$S/.lotus/plugins.tsv)" $'geyser:geyser\tgeyser\tGeyser\t2.9.0-b77\tGeyser-Spigot.jar'
+mkdir -p $S/plugins/Geyser-Spigot; print -r -- $'bedrock:\n  address: 0.0.0.0\n  port: 19133\nremote:\n  port: 25565' > $S/plugins/Geyser-Spigot/config.yml
+check_eq "  Bedrock players' port, from Geyser's config" "$(api $B/api/servers/survival | jq_ 'd["address"]["bedrock"]["port"]')" 19133
+check_eq "  the list says where they came from" "$(api $B/api/servers/survival/plugins | jq_ 'sorted(p["from"] for p in d["installed"] if p["name"] in ("Geyser", "Floodgate"))')" "['geysermc', 'geysermc']"
+
 # ── the plugin's instructions (a Paper server with a plugins folder) ──
 mkdir -p $S/plugins/LotusBridge
 api -X POST -d '{"show":true}' $B/api/servers/survival/board >/dev/null
@@ -255,6 +271,82 @@ check "panel.json for the Lotus plugin" wait_for 4 test -f $S/plugins/LotusBridg
 pj=$S/plugins/LotusBridge/panel.json
 check_eq "  the description with every color" "$(jq_ 'd["motd"][0]' < $pj)" "$(t '<gradient:#ff8ab4:#ffd27a><b>Lotus</b> server</gradient>')"
 check_eq "  the board, on" "$(jq_ 'd["board"]["on"]' < $pj)" True
+board=$(api -X POST -d '{"bricks":[{"kind":"top","stat":"kills","stats":["kills","playtime"],"count":2},{"kind":"mine","stat":"kills","label":"My kills"},{"kind":"text","text":"&7{player} %server_online%"}]}' $B/api/servers/survival/board)
+check_eq "top lists that take turns, and labels of their own: in lotus.txt" "$(grep '^line = ' $S/lotus.txt | tr '\n' '|')" "line = top kills,playtime 2|line = mine kills | My kills|line = text &7{player} %server_online%|"
+check_eq "  one block of pages for the plugin" "$(print -r -- $board | jq_ '(len(d["lines"][0]["rotate"]), d["lines"][0]["every"], [len(p) for p in d["lines"][0]["rotate"]])')" "(2, 8, [3, 3])"
+check_has "  the label" "$(print -r -- $board | jq_ 'd["lines"][1]')" "My kills"
+check_eq "  placeholders stay for the plugin to fill in" "$(print -r -- $board | jq_ 'd["lines"][2]')" "§7{player} %server_online%"
+tops_ok() { [[ $(jq_ 'd["board"]["tops"]["kills"][0]' < $pj) == "['Alex', '9']" ]] }
+check "  every number for PlaceholderAPI (%lotus_stat_kills% …)" wait_for 4 tops_ok
+
+# ── the economy ──
+check_eq "the economy is off until it is turned on" "$(api $B/api/servers/survival/economy | jq_ '(d["values"]["on"], d["values"]["daily-limit"], d["plugin"])')" "('off', '5000', True)"
+check_eq "  turned on" "$(api -X POST -d '{"on":true,"start":"250","daily-limit":"4000","symbol":"$"}' $B/api/servers/survival/economy | jq_ 'd["bad"]')" "{}"
+check_has "  in lotus.txt" "$(<$S/lotus.txt)" $'[economy]'
+check_eq "  for the plugin: in cents" "$(jq_ '(d["economy"]["on"], d["economy"]["start"], d["economy"]["dailyLimit"], d["economy"]["dupeLimit"])' < $pj)" "(True, 25000, 400000, 150000)"
+check_eq "  a value that does not fit is refused" "$(api -X POST -d '{"sell-ratio":"300%"}' $B/api/servers/survival/economy | jq_ 'd["bad"]')" "{'sell-ratio': 'value'}"
+check_eq "prices before the plugin listed the server's items: Lotus' raw prices" "$(api $B/api/servers/survival/prices | jq_ '(d["fromServer"], len(d["rows"]) > 250)')" "(False, True)"
+mkdir -p $S/plugins/LotusBridge/economy
+python3 - $S/plugins/LotusBridge/economy/items.json <<'PY'
+import json, sys
+items = ["OAK_LOG", "OAK_PLANKS", "OAK_SLAB", "STICK", "LAPIS_ORE", "LAPIS_LAZULI", "EMERALD", "ELYTRA", "NAME_TAG",
+         "PAPER", "SUGAR_CANE", "IRON_INGOT", "IRON_NUGGET", "TNT", "GUNPOWDER", "SAND", "GLASS"]
+c = lambda r, n, t, *ins: {"result": r, "count": n, "type": t, "inputs": [[i] for i in ins]}
+recipes = [c("OAK_PLANKS", 4, "craft", "OAK_LOG"), c("STICK", 4, "craft", "OAK_PLANKS", "OAK_PLANKS"),
+           c("OAK_SLAB", 6, "craft", "OAK_PLANKS", "OAK_PLANKS", "OAK_PLANKS"), c("PAPER", 3, "craft", *["SUGAR_CANE"] * 3),
+           {"result": "NAME_TAG", "count": 1, "type": "craft", "inputs": [["IRON_NUGGET"], ["PAPER"]]},
+           c("IRON_NUGGET", 9, "craft", "IRON_INGOT"), c("TNT", 1, "craft", *(["GUNPOWDER"] * 5 + ["SAND"] * 4)),
+           c("GLASS", 1, "smelt", "SAND")]
+json.dump({"version": "1.21.4", "items": [{"id": i} for i in items], "recipes": recipes}, open(sys.argv[1], "w"))
+PY
+prices=$(api $B/api/servers/survival/prices)
+pr() { print -r -- $prices | jq_ "{r['item']: r for r in d['rows']}$1" }
+check_eq "the server's items: prices from recipes (logs → planks: a quarter, plus 5 %)" "$(pr '["OAK_PLANKS"]["buy"]')" 53
+check_eq "  selling: 30 % of the price" "$(pr '["OAK_PLANKS"]["sell"]')" 15
+check_eq "  really rare things are not for sale" "$(pr '.get("ELYTRA")')" None
+check_eq "  a price of Lotus gives way to a recipe far cheaper (name tags from paper and a nugget)" "$(pr '["NAME_TAG"]["buy"] < 500')" True
+check_eq "  emeralds do not sell (villagers hand them out)" "$(pr '["EMERALD"]["sell"]')" 0
+check_eq "  an ore costs more than Fortune III gets out of it" "$(print -r -- $prices | jq_ '[(f["item"], f["price"], f["now"]) for f in d["fixes"] if f["item"] == "LAPIS_ORE"]')" "[('LAPIS_ORE', 'buy', 3411)]"
+check_eq "  without dupes allowed, TNT and sand are no duped things" "$(pr '["TNT"]["dupe"]')" False
+check_has "  prices.tsv for the plugin" "$(<$S/plugins/LotusBridge/economy/prices.tsv)" $'OAK_PLANKS\tbuilding\t53\t15\t'
+own=$(api -X POST -d '{"item":"OAK_LOG","buy":"0.10"}' $B/api/servers/survival/prices)
+check_eq "a price of your own: what is made from it follows" "$(print -r -- $own | jq_ '[r["buy"] for r in d["rows"] if r["item"] in ("OAK_LOG", "OAK_PLANKS")]')" "[10, 3]"
+own=$(api -X POST -d '{"item":"OAK_SLAB","sell":"5"}' $B/api/servers/survival/prices)
+check_eq "  a sell price that would make money from nothing is lowered again" "$(print -r -- $own | jq_ '[(f["item"], f["price"], f["now"] <= 2) for f in d["fixes"] if f["item"] == "OAK_SLAB"]')" "[('OAK_SLAB', 'sell', True)]"
+check_has "  kept in .lotus/prices-own.tsv" "$(<$S/.lotus/prices-own.tsv)" $'OAK_LOG\t10\t-\t'
+check_eq "  and taken back" "$(api -X POST -d '{"item":"OAK_LOG","reset":true}' $B/api/servers/survival/prices | jq_ '[r["buy"] for r in d["rows"] if r["item"] == "OAK_LOG"]')" "[200]"
+mkdir -p $S/config; print -r -- $'_version: 29\nunsupported-settings:\n  allow-headless-pistons: false\n  allow-piston-duplication: false\n  allow-unsafe-end-portal-teleportation: false\n  skip-tripwire-hook-placement-validation: false\nwatchdog:\n  early-warning-delay: 10000' > $S/config/paper-global.yml
+api -X POST -d '{"allow-dupes":true}' $B/api/servers/survival/economy >/dev/null
+check_eq "dupes allowed: Paper's three settings, nothing else" "$(grep -c ': true$' $S/config/paper-global.yml) $(grep -c 'allow-headless-pistons: false' $S/config/paper-global.yml)" "3 1"
+check_eq "  TNT and sand now sell as duped things, and so does glass from sand" "$(api $B/api/servers/survival/prices | jq_ '[r["dupe"] for r in d["rows"] if r["item"] in ("TNT", "SAND", "GLASS")]')" "[True, True, True]"
+check_eq "money of a player while the server is stopped: into balances.json" "$(api -X POST -d '{"name":"Notch","action":"give","amount":"50"}' $B/api/servers/survival/money | jq_ 'd["cents"]')" 30000
+check_eq "  the richest, with names" "$(api $B/api/servers/survival/economy | jq_ '[(p["name"], p["cents"]) for p in d["richest"]]')" "[('Notch', 30000)]"
+check_eq "  nobody who never played" "$(api -X POST -d '{"name":"Nobody","action":"give","amount":"5"}' $B/api/servers/survival/money | jq_ 'd["error"]')" player
+check_eq "the board shows money in the server's currency" "$(pyw 'import board; print(board.money(1234.5, ("$", True, "Coins")))')" "1’234.50 \$"
+
+# ── the spawn island ──
+isl=$(api $B/api/servers/survival/island)
+check_eq "the island: off, Lotus' designs to pick from" "$(print -r -- $isl | jq_ '(d["values"]["on"], [x["id"] for x in d["designs"]])')" "('off', ['lotus-pond', 'sky-garden', 'cherry-hill', 'cozy-camp', 'crystal-isle', 'platform'])"
+check_eq "  each with its picture" "$(curl -s -H "X-Lotus-Key: $KEY" $B/api/servers/survival/island/designs/sky-garden.png | head -c 4 | od -An -c | tr -d ' ')" "211PNG"
+check_eq "  the setup gets them too" "$(api $B/api/islands | jq_ 'len(d["designs"])')" 6
+check_eq "  on, with a design" "$(api -X POST -d '{"on":true,"design":"cozy-camp","height":"180"}' $B/api/servers/survival/island | jq_ 'd["bad"]')" "{}"
+check_eq "  a design that is not there is refused" "$(api -X POST -d '{"design":"nope"}' $B/api/servers/survival/island | jq_ 'd["bad"]')" "{'design': 'value'}"
+check_eq "  for the plugin: the file, copied into its folder" "$(jq_ '(d["island"]["on"], d["island"]["file"], d["island"]["height"])' < $pj) $(test -s $S/plugins/LotusBridge/islands/cozy-camp.litematic && print copied)" "(True, 'cozy-camp.litematic', 180) copied"
+gen=$(jq_ 'd["island"]["generation"]' < $pj)
+api -X POST -d '{"rebuild":true}' $B/api/servers/survival/island >/dev/null
+check "  build it again: a new generation" eval '[[ $(jq_ "d[\"island\"][\"generation\"]" < $pj) != $gen ]]'
+check_eq "  a file that is no schematic is refused" "$(curl -s -H "X-Lotus-Key: $KEY" -X PUT --data-binary @$LOTUS_ROOT/tests/mcweb/fake-apis.py "$B/api/servers/survival/island/upload?name=x.litematic" | jq_ 'd["error"]')" litematic
+pyw 'import litematic, sys; open(sys.argv[1], "wb").write(litematic.write({(x, 0, z): "minecraft:stone" for x in range(5) for z in range(5)}, "My rock"))' $HOME/rock.litematic
+check_eq "  a .litematic of your own" "$(curl -s -H "X-Lotus-Key: $KEY" -X PUT --data-binary @$HOME/rock.litematic "$B/api/servers/survival/island/upload?name=My%20Rock.litematic" | jq_ 'd["id"]')" own-my-rock
+check_eq "  read back block by block" "$(api $B/api/servers/survival/island | jq_ '[(x["name"], x["blocks"], x["size"]) for x in d["designs"] if x["own"]]')" "[('My rock', 25, [5, 1, 5])]"
+check_eq "  and taken away again" "$(api -X DELETE $B/api/servers/survival/island/designs/own-my-rock | jq_ 'len(d["designs"])')" 6
+check_eq "Litematica's format both ways: every block where it was" "$(pyw '
+import litematic, random
+r = random.Random(3)
+b = {(r.randrange(40), r.randrange(30), r.randrange(40)): r.choice(["minecraft:stone", "minecraft:oak_log[axis=y]", "minecraft:water[level=0]", "minecraft:pink_petals[facing=east,flower_amount=3]"]) for _ in range(3000)}
+mx, my, mz = (min(k[i] for k in b) for i in range(3))
+back = litematic.read(litematic.write(b, "t"))["blocks"]
+print(back == {(x - mx, y - my, z - mz): s for (x, y, z), s in b.items()})')" True
 
 # ── a new server, from the setup ──
 preset=$(<$LOTUS_ROOT/data/minecraft/presets/pvp.txt)

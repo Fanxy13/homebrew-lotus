@@ -75,7 +75,13 @@ public final class Panel implements Listener {
   private Object economy = null;
   private Method balance = null;
   private MapTiles map;
+  private Economy eco;
+  private Shop shop;
+  private Island island;
+  private boolean shopCommands = false;
   private int seconds = 0;
+  private Object papiExpansion = null;   // Lotus' placeholders for other plugins (%lotus_…%), when PlaceholderAPI is there
+  private Method papiSet = null;         // PlaceholderAPI.setPlaceholders(Player, String) – their placeholders on the board
 
   public Panel(JavaPlugin plugin) {
     this.plugin = plugin;
@@ -88,11 +94,18 @@ public final class Panel implements Listener {
     } catch (IOException ignored) {
     }
     Bukkit.getPluginManager().registerEvents(this, plugin);
+    eco = new Economy(plugin, dir.resolve("economy"));
+    eco.start();
+    shop = new Shop(plugin, eco);
+    shop.start();
+    island = new Island(plugin, dir.resolve("islands"));
+    island.start();
     Bukkit.getScheduler().runTaskTimer(plugin, this::second, 20L, 20L);
     Bukkit.getScheduler().runTaskTimer(plugin, this::quick, 7L, 5L);
     Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, this::readInbox, 10L, 10L);
-    // other plugins (an economy) are there one tick after all of them were enabled
+    // other plugins (an economy, PlaceholderAPI) are there one tick after all of them were enabled
     Bukkit.getScheduler().runTask(plugin, this::hookVault);
+    Bukkit.getScheduler().runTask(plugin, this::hookPlaceholders);
     plugin.getLogger().info("Lotus web panel: map, leaderboard, titles and the server list are on");
   }
 
@@ -104,6 +117,15 @@ public final class Panel implements Listener {
   }
 
   public void stop() {
+    if (papiExpansion != null) {
+      try {
+        papiExpansion.getClass().getMethod("unregister").invoke(papiExpansion);
+      } catch (Throwable ignored) {
+      }
+    }
+    if (shop != null) shop.closeAll();
+    if (eco != null) eco.stop();
+    if (island != null) island.stop();
     if (map != null) map.stop();
     for (Player p : Bukkit.getOnlinePlayers()) {
       if (boards.containsKey(p.getUniqueId())) p.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
@@ -124,8 +146,9 @@ public final class Panel implements Listener {
     JsonObject state = state();
     String text = gson.toJson(state);
     Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> write("state.json", text));
-    // the balances of everyone, for the top list of money: every five minutes (an economy may ask a database)
-    if (economy != null && seconds % 300 == 5) money();
+    // the balances of everyone, for the top list of money: every minute from Lotus' own economy, every five minutes
+    // from another one (it may ask a database)
+    if (eco.on ? seconds % 60 == 5 : economy != null && seconds % 300 == 5) money();
     boards();
   }
 
@@ -217,6 +240,12 @@ public final class Panel implements Listener {
         m = LEGACY.deserialize(l2.isEmpty() ? l1 : l1 + "\n" + l2);
       }
       motd = m;
+      eco.configure(cfg.has("economy") && cfg.get("economy").isJsonObject() ? cfg.getAsJsonObject("economy") : null);
+      if (eco.on && !shopCommands) {
+        shopCommands = true;
+        shop.commands();
+      }
+      island.configure(cfg.has("island") && cfg.get("island").isJsonObject() ? cfg.getAsJsonObject("island") : null);
     } catch (Exception ignored) {
     }
   }
@@ -335,7 +364,18 @@ public final class Panel implements Listener {
     if (on) {
       title = str(board, "title", "§lLotus");
       if (board.has("lines") && board.get("lines").isJsonArray()) {
-        for (JsonElement e : board.getAsJsonArray("lines")) lines.add(e.getAsString());
+        for (JsonElement e : board.getAsJsonArray("lines")) {
+          if (e.isJsonObject() && e.getAsJsonObject().has("rotate")) {
+            // top lists that take turns: the page of now
+            JsonArray pages = e.getAsJsonObject().getAsJsonArray("rotate");
+            int every = e.getAsJsonObject().has("every") ? Math.max(2, e.getAsJsonObject().get("every").getAsInt()) : 8;
+            if (pages.size() == 0) continue;
+            JsonArray page = pages.get((int) ((System.currentTimeMillis() / 1000 / every) % pages.size())).getAsJsonArray();
+            for (JsonElement l : page) lines.add(l.getAsString());
+          } else if (e.isJsonPrimitive()) {
+            lines.add(e.getAsString());
+          }
+        }
       }
     } else {
       title = Text.hex(colors()[0]) + "§l" + str(cd, "label", "Restart");
@@ -360,7 +400,9 @@ public final class Panel implements Listener {
           continue;
         }
         String s = l.replace("{online}", String.valueOf(online)).replace("{max}", max).replace("{player}", p.getName())
-            .replace("{ping}", String.valueOf(ping(p)));
+            .replace("{ping}", String.valueOf(ping(p))).replace("{world}", p.getWorld().getName());
+        if (s.contains("{money}")) s = s.replace("{money}", moneyText(p));
+        if (papiSet != null && s.indexOf('%') >= 0) s = papi(p, s);
         int i;
         while ((i = s.indexOf("{mine:")) >= 0) {
           int j = s.indexOf('}', i);
@@ -372,6 +414,108 @@ public final class Panel implements Listener {
       }
       draw(sb, title, out);
     }
+  }
+
+  private String moneyText(OfflinePlayer p) {
+    if (eco != null && eco.on) return eco.format(eco.balance(p.getUniqueId()));
+    Double m = balance(p);
+    return m == null ? "–" : String.format(Locale.ROOT, "%,.2f", m).replace(",", "\u2019");
+  }
+
+  // ── PlaceholderAPI: theirs on the board, ours for them ──
+  private void hookPlaceholders() {
+    if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") == null) return;
+    try {
+      Class<?> api = Class.forName("me.clip.placeholderapi.PlaceholderAPI");
+      papiSet = api.getMethod("setPlaceholders", Player.class, String.class);
+    } catch (Throwable e) {
+      papiSet = null;
+    }
+    try {
+      // built with PlaceholderAPI on the server (lib/mc/run.zsh) – otherwise from the next start on
+      Class<?> c = Class.forName("lotus.bridge.LotusExpansion");
+      Object exp = c.getConstructor(Panel.class).newInstance(this);
+      if (Boolean.TRUE.equals(c.getMethod("register").invoke(exp))) {
+        papiExpansion = exp;
+        plugin.getLogger().info("PlaceholderAPI: %lotus_…% placeholders are there for other plugins");
+      }
+    } catch (ClassNotFoundException e) {
+      plugin.getLogger().info("PlaceholderAPI: Lotus' own placeholders come with the next start");
+    } catch (Throwable e) {
+      plugin.getLogger().warning("PlaceholderAPI: " + e);
+    }
+  }
+
+  private String papi(Player p, String s) {
+    try {
+      String r = (String) papiSet.invoke(null, p, s);
+      return r == null ? s : r.replaceAll("&([0-9a-fk-orA-FK-OR])", "§$1");
+    } catch (Throwable e) {
+      return s;
+    }
+  }
+
+  // %lotus_<params>% – what other plugins (scoreboards, tab lists, holograms, chat) can show
+  public String placeholder(OfflinePlayer p, String params) {
+    String q = params.toLowerCase(Locale.ROOT);
+    JsonObject board = cfg.has("board") && cfg.get("board").isJsonObject() ? cfg.getAsJsonObject("board") : new JsonObject();
+    switch (q) {
+      case "balance": return p == null ? "" : moneyText(p);
+      case "balance_raw": return p == null ? "" : eco != null && eco.on ? String.format(Locale.ROOT, "%.2f", eco.balance(p.getUniqueId()) / 100.0)
+          : String.valueOf(balance(p) == null ? 0 : balance(p));
+      case "currency": return eco != null ? eco.currency : "";
+      case "symbol": return eco != null ? eco.symbol : "";
+      case "online": return String.valueOf(Bukkit.getOnlinePlayers().size());
+      case "max": return String.valueOf(Bukkit.getMaxPlayers());
+      case "countdown": {
+        JsonObject cd = countdown();
+        if (cd == null) return "";
+        long s = (Math.max(0, cd.get("until").getAsLong() - System.currentTimeMillis()) + 999) / 1000;
+        return (s / 60) + ":" + String.format(Locale.ROOT, "%02d", s % 60);
+      }
+      default:
+        break;
+    }
+    if (q.startsWith("stat_") && p != null) {
+      JsonObject all = board.has("all") && board.get("all").isJsonObject() ? board.getAsJsonObject("all") : new JsonObject();
+      JsonElement mine = all.get(p.getUniqueId().toString());
+      String stat = q.substring(5);
+      if (stat.equals("money")) return moneyText(p);
+      return mine != null && mine.isJsonObject() && mine.getAsJsonObject().has(stat) ? mine.getAsJsonObject().get(stat).getAsString() : "0";
+    }
+    JsonObject tops = board.has("tops") && board.get("tops").isJsonObject() ? board.getAsJsonObject("tops") : new JsonObject();
+    if (q.startsWith("rank_") && p != null) {
+      JsonElement t = tops.get(q.substring(5));
+      if (t == null || !t.isJsonArray()) return "–";
+      int i = 0;
+      for (JsonElement e : t.getAsJsonArray()) {
+        i++;
+        if (p.getName() != null && p.getName().equals(e.getAsJsonArray().get(0).getAsString())) return String.valueOf(i);
+      }
+      return "–";
+    }
+    if (q.startsWith("top_")) {
+      // top_<stat>_<n>[_name|_value]
+      String[] w = q.substring(4).split("_");
+      if (w.length < 2) return null;
+      int n;
+      String part = "";
+      int k = w.length - 1;
+      if (w[k].equals("name") || w[k].equals("value")) part = w[k--];
+      try {
+        n = Integer.parseInt(w[k]);
+      } catch (NumberFormatException e) {
+        return null;
+      }
+      String stat = String.join("_", java.util.Arrays.copyOfRange(w, 0, k));
+      JsonElement t = tops.get(stat);
+      if (t == null || !t.isJsonArray() || n < 1 || n > t.getAsJsonArray().size()) return part.isEmpty() ? "–" : "";
+      JsonArray row = t.getAsJsonArray().get(n - 1).getAsJsonArray();
+      if (part.equals("name")) return row.get(0).getAsString();
+      if (part.equals("value")) return row.get(1).getAsString();
+      return row.get(0).getAsString() + " · " + row.get(1).getAsString();
+    }
+    return null;
   }
 
   private void draw(Scoreboard sb, String title, List<String> lines) {
@@ -423,7 +567,10 @@ public final class Panel implements Listener {
     heap.add((rt.totalMemory() - rt.freeMemory()) / 1048576L);
     heap.add(rt.maxMemory() / 1048576L);
     s.add("heap", heap);
-    s.addProperty("economy", economy != null);
+    s.addProperty("economy", eco.on || economy != null);
+    s.addProperty("lotusEconomy", eco.on);
+    s.addProperty("shopItems", eco.prices.size());
+    s.add("island", island.state());
     s.addProperty("online", Bukkit.getOnlinePlayers().size());
     s.addProperty("max", Bukkit.getMaxPlayers());
     JsonArray players = new JsonArray();
@@ -527,6 +674,7 @@ public final class Panel implements Listener {
   }
 
   private Double balance(OfflinePlayer p) {
+    if (eco != null && eco.on) return eco.balance(p.getUniqueId()) / 100.0;
     if (economy == null) return null;
     try {
       return ((Number) balance.invoke(economy, p)).doubleValue();
@@ -537,6 +685,12 @@ public final class Panel implements Listener {
 
   private void money() {
     JsonObject all = new JsonObject();
+    if (eco.on) {
+      for (java.util.Map.Entry<UUID, Long> e : eco.balances.entrySet()) all.addProperty(e.getKey().toString(), e.getValue() / 100.0);
+      String text = gson.toJson(all);
+      Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> write("money.json", text));
+      return;
+    }
     int n = 0;
     for (OfflinePlayer p : Bukkit.getOfflinePlayers()) {
       if (++n > 300) break;

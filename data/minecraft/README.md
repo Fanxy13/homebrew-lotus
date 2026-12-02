@@ -122,6 +122,11 @@ Lotus downloads them (checked against Modrinth's SHA-512), with what they need, 
 (plugins for Paper, mods for Fabric), and installs them with the next start. Then the line is emptied. Removing a
 name does not remove a plugin – the panel's *Plugins* page does that.
 
+`geyser` is special: it brings [Geyser](https://geysermc.org) and Floodgate from GeyserMC's own download server
+(checked against its SHA-256), so players on phones, tablets, consoles and Windows (Bedrock) join too, without a
+Java account. They connect on UDP port 19132 – from outside your network, forward that port on your router. Their
+names start with a dot (`.Steve`), also on the whitelist.
+
 ## [leaderboard] – the board at the side of the screen
 
 | Key | |
@@ -136,17 +141,25 @@ The lines:
 | `line =` | Shows |
 |---|---|
 | `top kills 3` | The 3 players with the most kills (1–10) |
-| `mine playtime` | Each player's own number |
-| `text &7Have fun!` | Any text |
+| `top kills,playtime,money 5` | Top lists that take turns, every 8 seconds (up to six numbers) |
+| `top kills 3 \| Best fighters` | A top list with a heading of its own |
+| `mine playtime` | Each player's own number – `mine money \| Wallet` with a label of its own |
+| `text &7Have fun!` | Any text – with `{player}`, `{online}`, `{max}`, `{ping}`, `{world}`, `{money}` filled in |
 | `space` | An empty line |
 | `online` | Players online, like 3/20 |
 | `countdown` | A planned restart, counting down (hidden when none is planned) |
 | `address` | The address of `[server] address` |
 
-The numbers: `kills`, `deaths`, `mobkills`, `playtime`, `money` (with a Vault economy), `mined`, `jumps`,
-`walked`, `fish`, `damage`, `kd` (kills per death), `level`, `trades`, `diamonds`. They come from Minecraft's own
-statistics, so they also count for players who are offline. The board shows in the game on Paper servers – the
-Lotus plugin draws it.
+The numbers: `kills`, `deaths`, `mobkills`, `playtime`, `money` (Lotus' economy, or any other through Vault),
+`mined`, `jumps`, `walked`, `fish`, `damage`, `kd` (kills per death), `level`, `trades`, `diamonds`. They come from
+Minecraft's own statistics, so they also count for players who are offline. Money shows in the server's own
+currency (`1’250 ⛃`). The board shows in the game on Paper servers – the Lotus plugin draws it.
+
+**PlaceholderAPI** works both ways when it is on the server: its `%placeholders%` are filled in on text lines, and
+other plugins (scoreboards, tab lists, holograms, chat) can show Lotus' numbers – `%lotus_balance%`,
+`%lotus_currency%`, `%lotus_stat_<number>%`, `%lotus_rank_<number>%`, `%lotus_top_<number>_<1–10>_name%`,
+`%lotus_top_<number>_<1–10>_value%`, `%lotus_online%`, `%lotus_countdown%`. (Lotus' own placeholders come with
+the first start after PlaceholderAPI was installed.)
 
 ## [announcements] – big text for everyone, again and again
 
@@ -164,6 +177,53 @@ Lotus plugin draws it.
 | `warn` | When the players are warned in the chat before: `10m 5m 1m 30s 10s` |
 
 The last five seconds show as big numbers in the middle of every screen, and the leaderboard counts down.
+
+## [economy] – money and the shop
+
+| Key | |
+|---|---|
+| `on` | on / off – money, `/shop`, `/sell`, `/money`, `/pay`, `/baltop` (and Vault, so other plugins use it too) |
+| `currency` | The name of the money: `Coins` |
+| `symbol` | Behind every amount: `⛃` |
+| `decimals` | on / off – cents, like 12.50 |
+| `start` | What a new player gets: `1000` |
+| `sell-ratio` | What the shop pays of an item's price: `30%` |
+| `daily-limit` | What one player can sell for in a day: `5000` – then the shop buys again the next day |
+| `allow-dupes` | on / off – dupers work again: TNT, carpets and rails with pistons, string with tripwire hooks, sand and concrete powder through end portals (Paper's `unsupported-settings`, from the next start) |
+| `dupe-ratio` | What duped things bring of the normal sell price: `35%` |
+| `dupe-limit` | The part of the daily amount for duped things: `1500` |
+
+The shop sells nearly every item of the server, sorted into categories (building blocks, colored blocks,
+decoration, nature, redstone, transport, food, tools and armor, ores, mob drops, Nether and End, utility) –
+without the really rare ones (elytras, netherite, beacons, totems, spawn eggs, music discs …). Raw things cost
+what [`prices.tsv`](prices.tsv) says; everything crafted, smelted or cut gets its price from the server's own
+recipes (the ingredients plus 5 %). Change a price on the panel's *Economy* page – what is made from it follows.
+
+Before the prices go to the server, the panel closes every money glitch it can find: nothing sells for more than
+the cheapest way to get it (buying it, or crafting, smelting and cutting it from what the shop sells), no ore gives
+more with Fortune III than it costs, emeralds do not sell (villagers hand them out for a stick), and with dupes
+allowed, what dupers make – and what is made from it – sells for the dupe ratio. The plugin adds the rest: only
+plain items sell (nothing named, enchanted, damaged or with things inside), items are taken before the money is
+paid, and the daily amounts keep farms and trading halls from printing money without end.
+
+## [island] – the spawn island in the sky
+
+| Key | |
+|---|---|
+| `on` | on / off |
+| `design` | `lotus-pond`, `sky-garden`, `cherry-hill`, `cozy-camp`, `crystal-isle`, `platform` (3 × 3, to build your own) – or one you uploaded |
+| `height` | The island's lowest block: `200` |
+| `x`, `z` | The point it floats over – without them, the world's spawn |
+| `elytra` | on / off – the spawn elytra: jump off and press space to glide, F once for a boost, landing ends it |
+| `boost` | How strong the boost is: `1.6` |
+| `rescue` | on / off – who falls off without flying lands on the island again |
+| `always` | on / off – everyone respawns on the island, also with a bed |
+| `build` | Counts up to build the island again (the panel's *Build again*) |
+
+The designs are Litematica schematics (`.litematic`): Lotus' own in [`islands/`](islands), made by
+`scripts/make-islands.py`, and any other you upload on the panel's *Island* page. Only creative mode changes the
+island; the spawn is always on it, and `/spawn` leads back. On `platform`, everything within 48 blocks is
+protected too – build your island around the 3 × 3 in creative mode.
 
 ## [dashboard]
 

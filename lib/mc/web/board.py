@@ -23,9 +23,24 @@ CUSTOM = {
 }
 
 
-def fmt(stat, v):
+def money(v, cur):
+    """An amount in the server's money: 1’234.50 ⛃ (short from a million on: 1.2M ⛃)"""
+    symbol, decimals = cur[0], cur[1]
+    if v >= 1e6:
+        s = ("%.1fM" % (v / 1e6)).replace(".0M", "M")
+    else:
+        cents = int(round(v * 100))
+        s = "{:,}".format(cents // 100).replace(",", "\u2019")
+        if decimals and cents % 100:
+            s += ".%02d" % (cents % 100)
+    return s + (" " + symbol if symbol else "")
+
+
+def fmt(stat, v, cur=None):
     if v is None:
         return "–"
+    if stat == "money" and cur:
+        return money(v, cur)
     if stat == "playtime":
         m = int(v) // 1200
         return "%dh %dm" % (m // 60, m % 60) if m >= 60 else "%dm" % m
@@ -53,6 +68,7 @@ class Stats:
 
     def __init__(self, server):
         self.srv = server
+        self.cur = None             # (symbol, cents) when the server has Lotus' economy
         self.cache = {}
         self.names = {}
         self.names_at = None
@@ -149,7 +165,13 @@ class Stats:
         rows = [(row.get(stat), uid, row["name"]) for uid, row in data.items()
                 if isinstance(row.get(stat), (int, float)) and row.get(stat) > 0]
         rows.sort(key=lambda r: (-r[0], r[2].lower()))
-        return [{"uuid": uid, "name": name, "value": v, "text": fmt(stat, v)} for v, uid, name in rows[:n]]
+        return [{"uuid": uid, "name": name, "value": v, "text": fmt(stat, v, self.cur)} for v, uid, name in rows[:n]]
+
+    def label(self, stat):
+        icon, label = LABEL.get(stat, ("•", stat))
+        if stat == "money" and self.cur:
+            return (self.cur[0] or icon), (self.cur[2] if len(self.cur) > 2 and self.cur[2] else label)
+        return icon, label
 
 
 def digest(s):
@@ -198,17 +220,34 @@ def colors(cfg, theme):
 
 
 def resolve(srv, cfg, stats, theme, server_name, address):
-    """The bricks → the lines for the plugin: legacy text, with {online} {max} {countdown} {mine:<stat>} for it to
-    fill in per player and per second. → (title, lines, mine values per uuid, preview tops)"""
+    """The bricks → the lines for the plugin: legacy text, with {online} {max} {countdown} {mine:<stat>} {money} for it
+    to fill in per player and per second, and %placeholders% for PlaceholderAPI. Top lists that take turns are one
+    {"rotate": [lines, lines …], "every": 8}. → (title, lines, mine values per uuid, preview tops)"""
     a, b = colors(cfg, theme)
     data = stats.all()
     title = cfg.get("leaderboard", "title") if cfg else None
     if not title:
         title = "<gradient:%s:%s><b>%s</b></gradient>" % (a, b, _escape(server_name))
     lines = []
+    used = 0
     mine_stats = set()
     tops = {}
+
+    def top_lines(st, n, label):
+        icon, name = stats.label(st)
+        head = _escape(label) if label else "Top " + name.lower()
+        out = [mctext.legacy("<gradient:%s:%s>%s %s</gradient>" % (a, b, icon, head))]
+        rows = stats.top(st, n, data)
+        tops[st] = rows
+        if not rows:
+            out.append(mctext.legacy("&8  nobody yet"))
+        for i, r in enumerate(rows):
+            out.append(mctext.legacy("&7%d. &f%s &8· <%s>%s" % (i + 1, _escape(r["name"]), b, _escape(r["text"]))))
+        return out
+
     for br in bricks(cfg):
+        if used >= 15:
+            break
         k = br["kind"]
         if k == "text":
             t = br["text"].replace("{server}", _escape(server_name))
@@ -216,32 +255,49 @@ def resolve(srv, cfg, stats, theme, server_name, address):
         elif k == "space":
             lines.append("")
         elif k == "top":
-            st = br["stat"]
-            icon, label = LABEL.get(st, ("•", st))
-            lines.append(mctext.legacy("<gradient:%s:%s>%s Top %s</gradient>" % (a, b, icon, label.lower())))
-            rows = stats.top(st, br["count"], data)
-            tops[st] = rows
-            if not rows:
-                lines.append(mctext.legacy("&8  nobody yet"))
-            for i, r in enumerate(rows):
-                lines.append(mctext.legacy("&7%d. &f%s &8· <%s>%s" % (i + 1, _escape(r["name"]), b, _escape(r["text"]))))
+            stats_ = br.get("stats") or [br["stat"]]
+            pages = [top_lines(st, br["count"], br.get("label") if len(stats_) == 1 else None) for st in stats_]
+            if len(pages) == 1:
+                lines.extend(pages[0][:15 - used])
+                used += min(len(pages[0]), 15 - used)
+                continue
+            n = min(max(len(p) for p in pages), 15 - used)
+            pages = [(p + [""] * n)[:n] for p in pages]
+            lines.append({"rotate": pages, "every": 8})
+            used += n
+            continue
         elif k == "mine":
             st = br["stat"]
-            icon, label = LABEL.get(st, ("•", st))
-            mine_stats.add(st)
-            lines.append(mctext.legacy("<%s>%s &7%s " % (a, icon, label)) + "§f{mine:%s}" % st)
+            icon, label = stats.label(st)
+            label = _escape(br["label"]) if br.get("label") else label
+            if st == "money" and stats.cur:
+                lines.append(mctext.legacy("<%s>%s &7%s " % (a, icon, label)) + "§f{money}")
+            else:
+                mine_stats.add(st)
+                lines.append(mctext.legacy("<%s>%s &7%s " % (a, icon, label)) + "§f{mine:%s}" % st)
         elif k == "online":
             lines.append(mctext.legacy("<%s>● &7Online " % a) + "§f{online}§8/§7{max}")
         elif k == "countdown":
             lines.append("{countdown}")
         elif k == "address":
             lines.append(mctext.legacy("&7" + _escape(address)))
+        used += 1
     mine = {}
     for uid, row in data.items():
-        vals = {st: fmt(st, row.get(st)) if row.get(st) is not None else "0" for st in mine_stats}
+        vals = {st: fmt(st, row.get(st), stats.cur) if row.get(st) is not None else "0" for st in mine_stats}
         if vals:
             mine[uid] = vals
-    return mctext.legacy(title), lines[:15], mine, tops
+    return mctext.legacy(title), lines, mine, tops
+
+
+def everything(stats, limit=200):
+    """For PlaceholderAPI (%lotus_stat_kills%, %lotus_top_kills_1_name% …): every number of the players with the most
+    playtime, and the top ten of every number → ({uuid: {stat: text}}, {stat: [[name, text] …]})"""
+    data = stats.all()
+    order = sorted(data.items(), key=lambda kv: -(kv[1].get("playtime") or 0))[:limit]
+    per = {uid: {st: fmt(st, row.get(st), stats.cur) for st in conf.STATS if row.get(st) is not None} for uid, row in order}
+    tops = {st: [[r["name"], r["text"]] for r in stats.top(st, 10, data)] for st in conf.STATS}
+    return per, tops
 
 
 def _escape(s):
