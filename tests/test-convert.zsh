@@ -268,13 +268,15 @@ check_has "/convert <link>: straight to /yt convert" "$out" "? The video has 5 c
 check "… without the list" eval '[[ $out != *"What do you want to convert or edit?"* ]]'
 
 [[ $LOTUS_OS == macos ]] && bg="|bg remove" || bg=        # Remove BG is the Mac's
-[[ $LOTUS_OS == macos ]] && ipa="|ios mac" || ipa=        # and so is iPhone app → Mac app (3.6.0)
+[[ $LOTUS_OS-$LOTUS_ARCH == macos-arm64 ]] && ipa="|ios mac" || ipa=   # iPhone app → Mac app: Apple silicon (3.6.0)
 _convert_tools
 check_eq "the list: every converter of Lotus, in its order" "${(j:|:)${(@)reply%%\|*}}" "yt convert|yt chapter|img convert|img edit$bg|html$ipa"
 LOTUS_FEATURES_OFF="media live" _convert_tools
 check_eq "a feature that is off: its tools are not in the list" "${(j:|:)${(@)reply%%\|*}}" "img convert|img edit$bg$ipa"
 LOTUS_FEATURES_OFF="media live ios" _convert_tools
 check_eq "iOS tools off: no iPhone app → Mac app either" "${(j:|:)${(@)reply%%\|*}}" "img convert|img edit$bg"
+LOTUS_ARCH=x86_64 _convert_tools
+check_eq "an Intel processor: no iPhone app → Mac app" "${(j:|:)${(@)reply%%\|*}}" "yt convert|yt chapter|img convert|img edit$bg|html"
 _convert_tools path
 check_eq "for a folder: what takes a folder" "${(j:|:)${(@)reply%%\|*}}" "img convert$bg"
 _convert_tools file

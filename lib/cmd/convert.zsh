@@ -59,8 +59,9 @@ yt_help() {
 # ── /convert: every converter and editor of Lotus in one list ──
 
 # What /convert offers, in its order: "<command>|<name>|<what it does>|<feature>|<what it takes: link, path, file or ipa>".
-# A tool whose feature is off is left out; Remove BG is the Mac's (on Linux it is still being built), and so is
-# iPhone app → Mac app (/ios mac): an IPA or an iPhone app goes straight to it, as a link goes to /yt convert.
+# A tool whose feature is off is left out; Remove BG is the Mac's (on Linux it is still being built), and iPhone app →
+# Mac app (/ios mac) is for Macs with Apple silicon: an IPA or an iPhone app goes straight to it, as a link goes to
+# /yt convert – on an Intel Mac too, where /ios mac says why it cannot be.
 typeset -ga LOTUS_CONVERTERS=(
   "yt convert|Video → MP3 or MP4|from YouTube and other sites – all of it, or one chapter|media|link"
   "yt chapter|One chapter of a video|pick it from the video's chapters, cut where it starts and ends|media|link"
@@ -79,7 +80,8 @@ _convert_tools() {   # [all|path|file]
   for row in $LOTUS_CONVERTERS; do
     f=("${(@s:|:)row}")
     lotus_feature_on $f[4] || continue
-    [[ ( $f[4] == bg || $f[1] == "ios mac" ) && $LOTUS_OS != macos ]] && continue
+    [[ $f[4] == bg && $LOTUS_OS != macos ]] && continue
+    [[ $f[1] == "ios mac" && $LOTUS_OS-$LOTUS_ARCH != macos-arm64 ]] && continue
     case ${1:-all} in
       path) [[ $f[5] == path ]] || continue ;;
       file) [[ $f[5] == (path|file) ]] || continue ;;
@@ -111,7 +113,9 @@ lotus_convert_menu() {
   fi
   _convert_tools $takes
   tools=("${reply[@]}")
-  ui_header Convert "videos, pictures, backgrounds, web pages${${(M)LOTUS_OS:#macos}:+, iPhone apps}"
+  local what="videos, pictures, backgrounds, web pages"
+  [[ $LOTUS_OS-$LOTUS_ARCH == macos-arm64 ]] && what+=", iPhone apps"
+  ui_header Convert $what
   if (( ! ${#tools} )); then
     ui_error "Nothing here converts this" "$1" "Pictures and folders: /img convert   ·   videos: /yt convert <link>"
     return 1
