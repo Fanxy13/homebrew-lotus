@@ -3,7 +3,15 @@
 # installed apps and checks compatibility with the connected device first.
 
 lotus_cmd_ios() {
-  shift   # "ios"
+  local cmd=$1
+  shift   # "ios" or "ipa"
+  # /ios mac and /ipa: an iPhone or iPad app becomes a Mac app (lib/ios/mac.zsh)
+  if [[ $cmd == ipa || $1 == (mac|ipa) ]]; then
+    [[ $cmd == ipa ]] || shift
+    source $LOTUS_ROOT/lib/ios/mac.zsh
+    ios_mac "$@"
+    return
+  fi
   lotus_ios_tools
   case $1 in
     devices|device) lotus_ios_devices_screen ;;

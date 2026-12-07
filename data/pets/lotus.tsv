@@ -10,7 +10,7 @@ ai	/ai opens the AI terminal: it chats, writes code, creates and changes files a
 music	/np shows what is playing; /play, /pause, /skip, /back control it. While a song plays, its album cover replaces the logo on the start screen.
 visualizer	/lotus visual shows an animated audio visualizer.
 media	/convert shows every converter of Lotus in one list – videos, pictures, backgrounds, web pages. /yt convert <link> saves a video as MP3 or MP4 – all of it or one chapter – and the lotus blooms while it downloads. When Homebrew cannot update yt-dlp, Lotus keeps its own.
-ios	/ios has tools for iPhones and iPads.
+ios	/ios has tools for iPhones and iPads. /ipa <file.ipa> turns an iPhone or iPad app into a Mac app (Macs with Apple silicon): signed on this Mac, no Apple ID, it never runs out like Sideloadly's 7 days. /ipa list shows them and renews a broken signature, /ipa resign signs one again after you added a tweak. Encrypted App Store apps cannot be converted.
 minecraft	/minecraft sets up a Minecraft server step by step, /mc <name> opens its control center – players with their ping, plugins from Modrinth, the log and a tiny world that drifts by.
 bg	/bg remove takes the background off an image on this Mac – drag the image into the window.
 pets	Type a pet's name to talk to it; /feed <name> feeds it; /zetamac is a math game – 120 seconds of mental arithmetic like Zetamac, and every right answer feeds the pets; /pets to adopt up to three. Pets come along into /ai.

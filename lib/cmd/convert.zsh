@@ -58,15 +58,17 @@ yt_help() {
 
 # ── /convert: every converter and editor of Lotus in one list ──
 
-# What /convert offers, in its order: "<command>|<name>|<what it does>|<feature>|<what it takes: link, path or file>".
-# A tool whose feature is off is left out; Remove BG is the Mac's (on Linux it is still being built).
+# What /convert offers, in its order: "<command>|<name>|<what it does>|<feature>|<what it takes: link, path, file or ipa>".
+# A tool whose feature is off is left out; Remove BG is the Mac's (on Linux it is still being built), and so is
+# iPhone app → Mac app (/ios mac): an IPA or an iPhone app goes straight to it, as a link goes to /yt convert.
 typeset -ga LOTUS_CONVERTERS=(
   "yt convert|Video → MP3 or MP4|from YouTube and other sites – all of it, or one chapter|media|link"
   "yt chapter|One chapter of a video|pick it from the video's chapters, cut where it starts and ends|media|link"
   "img convert|Pictures → JPEG, PNG, HEIC …|one picture, many, or a whole folder|core|path"
   "img edit|Edit a picture|crop, turn, mirror, straighten, hide faces – in your browser|core|file"
   "bg remove|Remove the background|the picture without its background, as a PNG|bg|path"
-  "html|Web pages → Word, PDF …|pages, style sheets and scripts as documents|live|file")
+  "html|Web pages → Word, PDF …|pages, style sheets and scripts as documents|live|file"
+  "ios mac|iPhone app → Mac app|an IPA becomes a Mac app, signed on this Mac – nothing runs out|ios|ipa")
 
 # The tools /convert offers here → reply (rows of LOTUS_CONVERTERS). <takes>: all, path (a folder was given) or file.
 _convert_tools() {   # [all|path|file]
@@ -77,7 +79,7 @@ _convert_tools() {   # [all|path|file]
   for row in $LOTUS_CONVERTERS; do
     f=("${(@s:|:)row}")
     lotus_feature_on $f[4] || continue
-    [[ $f[4] == bg && $LOTUS_OS != macos ]] && continue
+    [[ ( $f[4] == bg || $f[1] == "ios mac" ) && $LOTUS_OS != macos ]] && continue
     case ${1:-all} in
       path) [[ $f[5] == path ]] || continue ;;
       file) [[ $f[5] == (path|file) ]] || continue ;;
@@ -93,6 +95,11 @@ lotus_convert_menu() {
   local takes=all p=${1/#\~/$HOME} row name
   local -a f tools opts
   if (( $# )); then
+    # an IPA or an iPhone app: only /ios mac converts it
+    if [[ $LOTUS_OS == macos && ( ( -f $p && $p == *.(#i)ipa ) || ( -d $p && ${p%/} == *.(#i)app ) ) ]]; then
+      lotus_features
+      lotus_feature_on ios && exec $LOTUS_ROOT/bin/lotus ios mac "$@"
+    fi
     # a file first: photo.jpg would pass for an address too
     if [[ -d $p ]]; then takes=path
     elif [[ -e $p || $1 == file://* ]]; then takes=file
@@ -104,7 +111,7 @@ lotus_convert_menu() {
   fi
   _convert_tools $takes
   tools=("${reply[@]}")
-  ui_header Convert "videos, pictures, backgrounds, web pages"
+  ui_header Convert "videos, pictures, backgrounds, web pages${${(M)LOTUS_OS:#macos}:+, iPhone apps}"
   if (( ! ${#tools} )); then
     ui_error "Nothing here converts this" "$1" "Pictures and folders: /img convert   ·   videos: /yt convert <link>"
     return 1
