@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>iOS Tools — Lotus</title>
-  <meta name="description" content="AirCard, Nugget, Sideloadly and Dopamine: official sources, compatibility and launching from the terminal.">
+  <meta name="description" content="AirCard, Nugget, Sideloadly and Dopamine: official sources, compatibility and launching from the terminal – and /ipa, iPhone apps as Mac apps.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/lotus.css?v=3.5.2">
-  <link rel="stylesheet" href="css/pages.css?v=3.5.2">
-  <script src="js/lotus.js?v=3.5.2"></script>
+  <link rel="stylesheet" href="css/lotus.css?v=3.6.0">
+  <link rel="stylesheet" href="css/pages.css?v=3.6.0">
+  <script src="js/lotus.js?v=3.6.0"></script>
 </head>
 <body>
   <lotus-nav></lotus-nav>
@@ -18,7 +18,7 @@
     <header class="page-head">
       <p class="eyebrow">Device tools</p>
       <h1>iOS <span>tools</span></h1>
-      <p class="lead">Type <code>/ios</code>. Lotus detects your iPhone or iPad, checks which tools support it, opens installed apps and downloads official releases. It is a launcher – the tools stay their authors' projects.</p>
+      <p class="lead">Type <code>/ios</code>. Lotus detects your iPhone or iPad, checks which tools support it, opens installed apps and downloads official releases. It is a launcher – the tools stay their authors' projects. And <a href="#mac"><code>/ipa</code></a> turns iPhone apps into Mac apps.</p>
     </header>
 
     <section class="card checker">
@@ -33,8 +33,27 @@
     <div class="grid tools" id="tools"></div>
 
     <div class="callout warn" style="margin-top:30px"><p>Lotus never bundles these tools. Downloads come from the official GitHub releases or websites shown on each card. Jailbreaking and system tweaks can void warranties or cause data loss – read each project's own instructions first.</p></div>
+
+    <h2 class="section" id="mac">iPhone apps on the Mac</h2>
+    <p>On a Mac with Apple silicon, <code>/ipa</code> turns an iPhone or iPad app into a Mac app. It lands in <code>~/Applications</code> with its icon, opens from Launchpad and Spotlight – and it is signed on your Mac: no Apple ID, nothing that runs out after 7 days.</p>
+    <div class="codeblock"><code><span class="dollar">$</span> /ipa ~/Downloads/MyGame.ipa</code><button class="copy" data-copy="/ipa ~/Downloads/MyGame.ipa" aria-label="Copy"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="3"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+    <p class="muted"><code>/ipa</code> alone shows a window to drop the IPA into. It also takes an iPhone <code>.app</code> folder, or an app Sideloadly put on the Mac – then the converted copy no longer runs out.</p>
+    <ol class="steps">
+      <li><h3>A first look</h3><p>Name, version, iPhone or iPad – and whether a program in it is encrypted, as the App Store delivers apps. Those are refused: Lotus does not decrypt apps.</p></li>
+      <li><h3>Mac Catalyst</h3><p>Every program in the app – the app, its frameworks, tweaks injected into it – is switched from iOS to Mac Catalyst: one field of its load commands, the code stays as it was. macOS loads iOS' frameworks for it, as for Apple's own iPad apps.</p></li>
+      <li><h3>Out with what a Mac cannot run</h3><p>The Watch app, App Clips, widgets and other extensions, the old signatures and the provisioning profile.</p></li>
+      <li><h3>Keychain and App Groups</h3><p>An app signed without an Apple ID may not use the Keychain or its App Group folders. Lotus' small support library keeps both in the app's own container, so logins stay.</p></li>
+      <li><h3>Signed on this Mac</h3><p>Ad hoc, inside out, with the App Sandbox: the app keeps its data in <code>~/Library/Containers</code> like on the iPhone, and gets the camera, microphone or location only when it asks for them – macOS asks you first.</p></li>
+    </ol>
+    <div class="grid">
+      <div class="card"><h3>Auto resign</h3><p class="muted"><code>/ipa list</code> checks every converted app and renews a broken signature on the spot; <code>/ipa open</code> does it before it opens one. Added a tweak? <code>/ipa resign &lt;app&gt;</code> converts what is new and signs again.</p></div>
+      <div class="card"><h3>When it closes at once</h3><p class="muted"><code>/ipa open</code> watches the app for a few seconds. If it ends, Lotus reads its crash report and says why: a part of iOS that macOS does not have, a missing part of the app, or something newer than this macOS.</p></div>
+      <div class="card"><h3>Updates</h3><p class="muted">Convert the newer IPA the same way: Lotus asks, replaces the old version and keeps its data. <code>/ipa remove &lt;app&gt;</code> moves an app to the Trash; its data stays.</p></div>
+      <div class="card"><h3>Options</h3><p class="muted"><code>--to</code> another folder · <code>--name</code> another name · <code>--no-sandbox</code> · <code>--keep-extensions</code> · <code>--sign &lt;identity&gt;</code> your own certificate · <code>-y</code> no questions.</p></div>
+    </div>
+    <div class="callout" style="margin-top:22px"><p>Not every iPhone app works on a Mac: some need a part of iOS a Mac does not have (ARKit, a phone's sensors), some check that they run on an iPhone. Games with touch controls run with the mouse and keyboard, or a game controller.</p></div>
   </main>
   <lotus-footer></lotus-footer>
-  <script src="js/ios.js?v=3.5.2" defer></script>
+  <script src="js/ios.js?v=3.6.0" defer></script>
 </body>
 </html>

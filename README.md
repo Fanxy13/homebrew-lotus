@@ -152,6 +152,7 @@ Everything from 2.0 and 2.1 stays, and your settings carry over (also from 2.2 t
 | | `/yt convert <link>` | Save MP3 or MP4 (resolution, frame rate) to `~/Downloads/Lotus` – all of it or one chapter, cut exactly where it starts and ends; the lotus blooms while it downloads. On Windows: `/convert <link>`, the whole video |
 | | `/yt chapter <link>` | Straight to the list of the video's chapters – pick one |
 | Device tools | `/ios`, `/ios devices` | AirCard, Nugget, Sideloadly, Dopamine with compatibility checks |
+| | `/ipa <file.ipa>` | An iPhone or iPad app becomes a Mac app in `~/Applications` – signed on this Mac, no Apple ID, nothing runs out after 7 days. Also an app Sideloadly installed. `/ipa list`, `/ipa resign [app\|all]`, `/ipa open`, `/ipa remove` (Macs with Apple silicon) |
 | Minecraft | `/minecraft`, `/mc <server>`, `/mc web` | Create a server, its control center (players, ping, plugins, log), delete a server, port forwarding guide – and a web panel for every server: dashboard, players, live map, console, plugins from Modrinth, leaderboard, restarts with a countdown, the server list's look, presets, tools for an AI (`lotus mc mcp`) |
 | Chat | `/meshchat`, `/meshchat demo` | One chat with everyone nearby over Bluetooth – no internet, no server; every Mac in the chat passes messages on (macOS) · `doctor`, `history`, `nick`, `relay` |
 | Images | `/img`, `/img edit <image>` | The image editor in your browser, like the iPhone's Photos: crop, turn, mirror, straighten – then JPEG, PNG, HEIC … in the Convert tab. Drop a picture into the window, or ⏎ for the clipboard |
@@ -413,6 +414,39 @@ Everything stays on this computer: the editor is a small server (`lib/edit/edito
 answers only on `127.0.0.1`, under an address with a secret in it, to its own page, and ends when you close the tab, press
 Cancel or Ctrl-C. The page is plain HTML, CSS and JavaScript – no download, no framework, no account.
 
+## iPhone apps on the Mac
+
+`/ipa ~/Downloads/MyGame.ipa` (or `/ios mac …`, or `/convert` with the IPA) turns an iPhone or iPad app into a Mac app
+on a Mac with Apple silicon. It lands in `~/Applications` with its icon and opens from Launchpad and Spotlight like any
+app. `/ipa` alone shows a window to drop the IPA into. It also takes an iPhone `.app` folder, or an app Sideloadly put
+on the Mac – that one's Apple ID signature runs out after 7 days, the converted copy does not.
+
+How it works:
+
+- **Every program becomes a Mac Catalyst program** – the app, its frameworks, tweaks injected into it. One field of
+  their load commands changes from iOS to Mac Catalyst (`lib/ios/macho.pl`, Perl, which comes with macOS); the code
+  stays as it was. macOS then loads iOS' frameworks for it, as for Apple's own iPad apps.
+- **What a Mac cannot run goes**: the Watch app, App Clips, widgets and other extensions (`--keep-extensions` keeps
+  them), the old signatures and the provisioning profile; device requirements leave its Info.plist.
+- **Signed on this Mac** – ad hoc, inside out: no Apple ID, nothing that runs out. The app gets the App Sandbox, so it
+  keeps its data in a container of its own (`~/Library/Containers/<bundle id>`) as on the iPhone, with the network,
+  files you pick, and the camera, microphone, location, contacts, calendars or photos when its Info.plist asks for them
+  (macOS asks you first). `--no-sandbox` without, `--sign <identity>` with a certificate of yours.
+- **Keychain and App Groups**: an app signed without an Apple ID may not use the Keychain or its App Group folders –
+  logins would get lost. Lotus' small support library (`lib/ios/keychain.c`, `lib/ios/groups.m`, built once with the
+  Command Line Tools) keeps the app's Keychain items in a file in its own container (readable only by you) and gives it
+  its group folders there. `--plain` leaves it out.
+- **Auto resign**: `/ipa list` checks every converted app and renews a broken signature on the spot, `/ipa open`
+  before it opens one. After you add a tweak or change files, `/ipa resign <app>` (or `all`) converts what is new and
+  signs again; the sandbox and the rest stay as they were.
+- **When an app closes at once**, `/ipa open` reads its crash report and says why: a part of iOS that macOS does not
+  have, a part of the app that is missing, something newer than this macOS – or the app stopped itself (some check that
+  they run on an iPhone).
+
+Converting the same app again replaces the older version after a question; its data stays. `/ipa remove <app>` moves it
+to the Trash and leaves its data in `~/Library/Containers`. Encrypted IPAs – as the App Store delivers them – are
+refused: Lotus does not decrypt apps. Intel Macs cannot run iPhone apps at all.
+
 ## Folder icons
 
 `/icons` changes the icon of the folders on your Desktop – one, a few or all of them. It takes three steps and says each one:
@@ -591,6 +625,9 @@ is written as `~`. Normal level writes errors, warnings and important events; `d
 - Plugins (`lotus plugin`) show what they may do before they are installed and need a yes. Limited plugins run in a macOS sandbox (only their own folders, no internet unless they ask for it, no keychain, no Apple Events, a clean environment without API keys); full ones run with your rights and must be allowed again after any change to their files. What you allowed is kept in `~/.config/lotus/plugins.tsv`.
 - `/yt convert` is meant for content you have the right to download. It does not bypass DRM or paywalls.
 - `/ios` only downloads official releases and checks compatibility before it does.
+- `/ipa` converts only apps that are not encrypted – it never decrypts one – and signs them on your Mac without an Apple
+  ID. A converted app runs in the App Sandbox unless you say `--no-sandbox`; its Keychain items stay in a file in its
+  own container (mode 600), not in your Keychain. Nothing is uploaded.
 - Remove BG runs on your computer only. Images are never uploaded; models come from their official
   sources, pinned and checked with SHA-256, and are downloaded only after a yes.
 - The log masks keys and tokens and stays on your Mac.
@@ -616,6 +653,7 @@ is written as `~`. Normal level writes errors, warnings and important events; `d
 | `lib/cmd/plugin.zsh`, `plugins/`, `packs/`, `PLUGINS.md` | Plugins: the sandbox, the commands, AI tools and start screen lines of plugins, the installer and packs – the examples and the guide |
 | `lib/settings.zsh`, `lib/lang/` | Settings menu and translations (`<group>.<lang>.zsh` load with their screen) |
 | `data/` | Commands, features, Remove BG models, themes, app catalog, iOS tools, project links |
+| `lib/ios/` | `/ipa`: the converter (`mac.zsh`), the Mach-O patcher (`macho.pl`) and the support library for converted apps (`keychain.c`, `groups.m`) |
 | `logos/` | Built-in logos (`scripts/make-logos.py` derives them from the classic lotus, `scripts/make-logo-art.py` draws the Apple and the flag of Earth) |
 | `docs/` | Website, deployed with `data/` and `logos/` by `.github/workflows/pages.yml` |
 

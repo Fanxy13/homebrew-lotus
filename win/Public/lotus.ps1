@@ -11,7 +11,7 @@ foreach ($pair in @(
         'help help', '-h help', '--help help', 'cheatsheet help', 'themes help', 'suggest help',
         'web web', 'github web', 'goat web', 'who web', 'browse web', 'google web', 'search web', 'open web',
         'app app', 'brew brew', 'install install', 'audio audio', 'weather weather', 'ai ai',
-        'ios ios', 'minecraft minecraft', 'mc minecraft', 'convert convert', 'yt yt', 'visual visual',
+        'ios ios', 'ipa ios', 'minecraft minecraft', 'mc minecraft', 'convert convert', 'yt yt', 'visual visual',
         'shortcuts shortcuts', 'shortcut shortcuts', 'run shortcuts', 'logo logo',
         'bg bg', 'log log', 'features setup', 'pets pets', 'pet pets', 'feed pets', 'zetamac pets', 'clock clock',
         'caffeine caffeine', 'awake caffeine', 'ai-tool aitools',
