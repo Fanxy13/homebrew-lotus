@@ -68,6 +68,7 @@ ios_mac_help() {
   print -r -- "    ${d}/ipa resign all${_UI_R}"
   ui_blank
   ui_dim "  Needs a Mac with Apple silicon. The IPA must be decrypted: App Store IPAs are encrypted, Lotus does not decrypt apps."
+  ui_dim "  For an encrypted one, Lotus finds the app in the App Store – a Mac installs many iPhone and iPad apps from there."
   ui_blank
 }
 
@@ -372,6 +373,54 @@ _iosm_make_mac() {   # <app> <sandbox> <support> <identity> <work dir>
   IOSM_DONE="$patched|$sup"
 }
 
+# ── An encrypted app: the App Store ───────────────────────────
+# Lotus does not decrypt apps. But a Mac with Apple silicon installs many iPhone and iPad apps from the App Store, where
+# macOS takes care of the encryption – when their developers allow Macs. Apple's lookup finds the app by its bundle ID,
+# and its page in the App Store says whether this Mac can have it ("Not compatible with this device" when it cannot).
+
+_iosm_country() {   # the App Store's country, from the Mac's region → REPLY (en_US@rg=chzzzz → ch, de_CH → ch, else us)
+  local loc=$(defaults read -g AppleLocale 2>/dev/null)
+  REPLY=
+  if [[ $loc == *@rg=[A-Za-z][A-Za-z]* ]]; then REPLY=${${loc#*@rg=}[1,2]}
+  elif [[ ${loc%%@*} == *_* ]]; then REPLY=${${loc%%@*}##*_}; fi
+  REPLY=${(L)REPLY}
+  [[ $REPLY == [a-z][a-z] ]] || REPLY=us
+}
+
+# May a conversion ask – to open the new app, or the App Store? Not with -y, not without a keyboard and a terminal.
+_iosm_can_ask() { (( ! IOSM_OPT[yes] )) && ui_has_tty && [[ -t 1 ]] }
+
+_iosm_lookup() {   # <bundle id> <country> → Apple's answer (JSON) – only these two go out
+  curl -fsS -m 8 -G --data-urlencode "bundleId=$1" --data-urlencode "country=$2" -- https://itunes.apple.com/lookup 2>/dev/null
+}
+
+_iosm_store() {   # <bundle id> – said after "is encrypted": the app in the App Store, and its page to open
+  local id=$1 cc json track title seller url
+  _iosm_country; cc=$REPLY
+  [[ -n $id ]] && json=$(_iosm_lookup $id $cc)
+  if [[ -z $json ]]; then      # no bundle ID, or Apple not reached
+    ui_dim "  If its developer allows it, the App Store on $LOTUS_THIS has it under iPhone & iPad Apps."
+    return 1
+  fi
+  _x() { print -r -- $json | plutil -extract results.0.$1 raw -o - - 2>/dev/null }
+  track=$(_x trackId) title=$(_x trackName) seller=$(_x sellerName)
+  unfunction _x
+  if [[ $track != <-> ]]; then
+    ui_dim "  The App Store (${(U)cc}) does not have it: Apple knows no app $id there."
+    return 1
+  fi
+  url=https://apps.apple.com/$cc/app/id$track
+  ui_info "${title:-It}${seller:+ by $seller} is in the App Store"     # (right under the error, which ends with a blank line)
+  ui_dim "  A Mac with Apple silicon installs many iPhone and iPad apps from there, and macOS takes care of the encryption."
+  ui_dim "  Its page says whether $LOTUS_THIS can – \"Not compatible with this device\" means its developer does not allow Macs."
+  ui_dim "  $url"
+  if _iosm_can_ask; then
+    ui_blank
+    ui_confirm "Open its page in the App Store?" y && lotus_os_open macappstore://${url#https://}
+  fi
+  return 0
+}
+
 # ── Convert ───────────────────────────────────────────────────
 
 ios_mac_convert() {
@@ -533,8 +582,8 @@ _iosm_convert_in() {   # <input> <work dir>
   IFS=$'\t' read -r rel kind archs plats enc <<< "$main"
   if (( ${#encrypted} )); then
     ui_error "$name is encrypted" "The App Store encrypts the apps it delivers (FairPlay). Only a decrypted IPA can become a Mac app – Lotus does not decrypt apps." \
-      "Encrypted: ${(j:, :)encrypted[1,4]}${${encrypted[5]:+ …}}" \
-      "If its developer allows it, the App Store on $LOTUS_THIS has it under iPhone & iPad Apps."
+      "Encrypted: ${(j:, :)encrypted[1,4]}${${encrypted[5]:+ …}}"
+    _iosm_store $id
     return 1
   fi
   if [[ ,$archs, != *,arm64(|e),* ]]; then
@@ -620,7 +669,7 @@ _iosm_convert_in() {   # <input> <work dir>
     ui_blank
     ui_dim "  ${REPLY/#$HOME/~} is the copy from Sideloadly: its Apple ID signature runs out every 7 days, this one does not."
   fi
-  if (( ! IOSM_OPT[yes] )) && ui_has_tty && [[ -t 1 ]]; then
+  if _iosm_can_ask; then
     ui_blank
     if ui_confirm "Open ${dest:t:r} now?" y; then _iosm_launch $dest; else ui_dim "  Later: from Launchpad or Spotlight, or /ipa open ${(q-)${dest:t:r}}"; fi
   fi
