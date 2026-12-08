@@ -1,6 +1,6 @@
 cask "lotus" do
-  version "3.6.0"
-  sha256 "ec3293f512b5e13fbff1c203bd95bf98489a01a848b2600d69e6f46120638217"
+  version "3.6.1"
+  sha256 "fd192b7ce63194921ab5618023bb0f9ac32d5c361711ecbb9f37286322db4665"
 
   url "https://github.com/Fanxy13/homebrew-lotus/archive/refs/tags/v#{version}.tar.gz"
   name "lotus"
