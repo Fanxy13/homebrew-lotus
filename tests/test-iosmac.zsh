@@ -1,6 +1,7 @@
 # /ipa and /ios mac: an iPhone app (an IPA) becomes a Mac app. A tiny iPhone app is built here – a Mac Catalyst build
 # marked as an iPhone build, with a framework, a widget, a Watch app and a provisioning profile, as Xcode would pack it –
-# and goes through Lotus: converted, signed, run. An encrypted app, a Simulator build and what is no IPA are refused;
+# and goes through Lotus: converted, signed, run. An encrypted app (looked up in the App Store, played here), a
+# Simulator build and what is no IPA are refused;
 # then resign (a tweak added), list (a broken signature renewed by itself), the crash explanation and remove.
 onlyon macos "iPhone apps run only on Macs" || return 0
 if [[ $(sysctl -n hw.optional.arm64 2>/dev/null) != 1 ]]; then print -r -- "  · skipped: iPhone apps need Apple silicon"; return 0; fi
@@ -204,11 +205,43 @@ perl -e 'print pack("V8", 0xfeedfacf, 0x0100000c, 0, 2, 2, 48, 0, 0), pack("V6",
   pack("V6", 0x2c, 24, 0x4000, 0x1000, 1, 0), "\0" x 4096' >| $e/Locked
 plist $e/Info.plist CFBundleExecutable=Locked CFBundleIdentifier=com.lotus.test.locked CFBundleName=Locked
 ( cd $HOME/enc && zip -qry $HOME/enc/Locked.ipa Payload )
+# for an encrypted app Lotus looks in the App Store of the Mac's region (en_US@rg=chzzzz: English, region Switzerland)
+defaults() { if [[ $* == 'read -g AppleLocale' ]]; then print -r -- $region; else command defaults "$@"; fi }
+for region want in en_US@rg=chzzzz ch de_CH ch de_DE@currency=EUR de en us; do
+  _iosm_country; check_eq "the App Store's country for $region: $want" "$REPLY" $want
+done
+region=de_CH
+# Apple's lookup and the App Store are played here: nothing goes out, nothing opens
+_iosm_lookup() { print -r -- "$1 $2" >>| $HOME/asked; [[ -r $HOME/answer ]] && print -r -- "$(<$HOME/answer)" }
+lotus_os_open() { print -r -- $1 >>| $HOME/opened }
+print -r -- '{"resultCount":1,"results":[{"trackId":123456789,"trackName":"Locked Game","sellerName":"Lotus Test",
+  "bundleId":"com.lotus.test.locked"}]}' >| $HOME/answer
 out=$( { ios_mac_convert $HOME/enc/Locked.ipa --to $HOME/Refused; print -r -- "status=$?" } 2>&1 | plain)
 check_has "encrypted: refused" "$out" "status=1"
 check_has "encrypted: says why" "$out" "Locked is encrypted"
 check_has "encrypted: Lotus does not decrypt" "$out" "Lotus does not decrypt apps"
 check "encrypted: nothing is left behind" eval '[[ -z $(print -l $HOME/Refused/*(N)) ]]'
+check_eq "encrypted: Apple is asked for its bundle ID, in the Mac's country" "$(<$HOME/asked)" "com.lotus.test.locked ch"
+check_has "encrypted: found in the App Store" "$out" "Locked Game by Lotus Test is in the App Store"
+check_has "encrypted: a Mac installs many iPhone apps from there" "$out" "installs many iPhone and iPad apps from there"
+check_has "encrypted: its page" "$out" "https://apps.apple.com/ch/app/id123456789"
+check "encrypted: without a keyboard nothing opens" test ! -e $HOME/opened
+# with a keyboard: asked, and its page opens in the App Store – not with -y
+asking() { _iosm_can_ask() { (( ! IOSM_OPT[yes] )) }; ui_confirm() { print -r -- "asked: $1"; return 0 }; ios_mac_convert "$@" }
+out=$(asking $HOME/enc/Locked.ipa --to $HOME/Refused 2>&1 | plain)
+check_has "encrypted: asked whether to open its page" "$out" "asked: Open its page in the App Store?"
+check_eq "encrypted: the page opens in the App Store" "$(<$HOME/opened)" "macappstore://apps.apple.com/ch/app/id123456789"
+rm -f $HOME/opened
+( asking $HOME/enc/Locked.ipa --to $HOME/Refused -y ) >/dev/null 2>&1
+check "encrypted: with -y nothing opens" test ! -e $HOME/opened
+# Apple does not know the app – or is not reached
+print -r -- '{"resultCount":0,"results":[]}' >| $HOME/answer
+out=$(ios_mac_convert $HOME/enc/Locked.ipa --to $HOME/Refused 2>&1 | plain)
+check_has "encrypted, not in the App Store: said so" "$out" "The App Store (CH) does not have it"
+rm -f $HOME/answer
+out=$(ios_mac_convert $HOME/enc/Locked.ipa --to $HOME/Refused 2>&1 | plain)
+check_has "encrypted, Apple not reached: where to look" "$out" "has it under iPhone & iPad Apps"
+unfunction defaults
 # a Simulator build
 s=$HOME/sim/Payload/Tiny.app
 zf_mkdir -p ${s:h}; ditto $app $s; setplat $s/Tiny 7
