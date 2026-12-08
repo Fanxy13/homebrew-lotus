@@ -120,6 +120,55 @@ ios_mac_convert $b/Tiny.ipa --to $HOME/Plain --no-sandbox >/dev/null 2>&1
 check_eq "it runs on this Mac" "$("$HOME/Plain/Tiny Test.app/Tiny" 2>&1)" "tiny 42"
 check "without the sandbox: no sandbox entitlement" eval '[[ $(codesign -d --entitlements - --xml "$HOME/Plain/Tiny Test.app" 2>/dev/null) != *app-sandbox* ]]'
 
+# an IPA that keeps no file modes (as ESign makes them): its programs become executable, as iOS makes them – macOS
+# starts no program that is not ("Launchd job spawn failed") – and a name with a space at its end loses it
+m=$HOME/esign/Payload/Tiny.app
+zf_mkdir -p ${m:h}; ditto $app $m
+chmod 644 $m/Tiny $m/Frameworks/Kit.framework/Kit
+plutil -replace CFBundleDisplayName -string 'Tiny Modes ' $m/Info.plist
+( cd $HOME/esign && zip -qry $HOME/esign/Modes.ipa Payload )
+check "the IPA keeps no execute bit" eval '[[ $(unzip -Z $HOME/esign/Modes.ipa Payload/Tiny.app/Tiny) == -rw-r--r--* ]]'
+out=$( { ios_mac_convert $HOME/esign/Modes.ipa --to $HOME/Modes --no-sandbox; print -r -- "status=$?" } 2>&1 | plain)
+check_has "no file modes: converted" "$out" "status=0"
+check "no space at the end of its name" test -d "$HOME/Modes/Tiny Modes.app"
+check "its program is executable" test -x "$HOME/Modes/Tiny Modes.app/Tiny"
+check "its framework's program too" test -x "$HOME/Modes/Tiny Modes.app/Frameworks/Kit.framework/Kit"
+check_eq "and it runs" "$("$HOME/Modes/Tiny Modes.app/Tiny" 2>&1)" "tiny 42"
+# the copy Lotus 3.6.0 made under the name with the space is replaced, not kept next to the new one
+zf_mv "$HOME/Modes/Tiny Modes.app" "$HOME/Modes/Tiny Modes .app"
+chmod 644 "$HOME/Modes/Tiny Modes .app/Tiny"
+out=$( { ios_mac_convert $HOME/esign/Modes.ipa --to $HOME/Modes --no-sandbox; print -r -- "status=$?" } 2>&1 | plain)
+check_has "the older copy under another name: asked first" "$out" "is in ~/Modes already. Replace it with 1.2? Its data stays."
+check_has "… and replaced" "$out" "status=0"
+check "only the new one is left" eval '[[ -d "$HOME/Modes/Tiny Modes.app" && ! -e "$HOME/Modes/Tiny Modes .app" && $(print -l $HOME/Modes/*(N) | wc -l) -eq 1 ]]'
+# an app converted by 3.6.0 without the execute bit: resign makes it executable too
+zf_mv "$HOME/Modes/Tiny Modes.app" "$HOME/Modes/Old.app"
+chmod 644 "$HOME/Modes/Old.app/Tiny"
+ios_mac_resign "$HOME/Modes/Old.app" >/dev/null 2>&1
+check "resign: its program executable again" test -x "$HOME/Modes/Old.app/Tiny"
+check "resign: signed" codesign --verify --deep --strict "$HOME/Modes/Old.app"
+
+# a program that loads one of iOS' own Swift libraries by @rpath (libswiftUIKit – Swift code that uses UIKit, like the
+# tweak in a game that closed at once): a Mac has it in /System/iOSSupport/usr/lib/swift, where no iOS program looks
+s=$HOME/swifty/Payload/Swifty.app
+zf_mkdir -p $s
+print -r -- 'int uikit_stub(void) { return 0; }' >| $b/uikitstub.c
+print -r -- $'#include <stdio.h>\nint main(void) { puts("swifty"); return 0; }' >| $b/swifty.c
+$cc -dynamiclib -o $b/libswiftUIKit.dylib $b/uikitstub.c -install_name @rpath/libswiftUIKit.dylib
+$cc -o $s/Swifty $b/swifty.c $b/libswiftUIKit.dylib -Wl,-rpath,/usr/lib/swift -Wl,-headerpad,0x1000
+# (started unchanged as a Mac Catalyst program it ends with "Library not loaded: @rpath/libswiftUIKit.dylib" – not
+# tried here: that would leave a crash report on the Mac each time)
+check "unchanged it looks only where iOS has them" eval '[[ $(perl $macho deps $s/Swifty) == *$'"'"'rpath\t/usr/lib/swift'"'"'* && $(perl $macho deps $s/Swifty) != *iOSSupport* ]]'
+setplat $s/Swifty 2
+plist $s/Info.plist CFBundleExecutable=Swifty CFBundleIdentifier=com.lotus.test.swifty CFBundleName=Swifty CFBundleShortVersionString=1.0
+( cd $HOME/swifty && zip -qry $HOME/swifty/Swifty.ipa Payload )
+ios_mac_convert $HOME/swifty/Swifty.ipa --to $HOME/Swifty --no-sandbox >/dev/null 2>&1
+check_has "converted: it looks where a Mac has iOS' Swift libraries" "$(perl $macho deps $HOME/Swifty/Swifty.app/Swifty)" $'rpath\t/System/iOSSupport/usr/lib/swift'
+check_eq "converted: it starts" "$($HOME/Swifty/Swifty.app/Swifty 2>&1)" "swifty"
+ios_mac_resign $HOME/Swifty/Swifty.app >/dev/null 2>&1
+check_eq "resign: that path once, not twice" "$(perl $macho deps $HOME/Swifty/Swifty.app/Swifty | grep -c iOSSupport)" 1
+check_eq "resign: it still starts" "$($HOME/Swifty/Swifty.app/Swifty 2>&1)" "swifty"
+
 # again: the older version is replaced (no keyboard: the answer is yes), its name stays
 out=$( { ios_mac_convert $b/Tiny.ipa --to $HOME/Apps; print -r -- "status=$?" } 2>&1 | plain)
 check_has "again: replaced" "$out" "status=0"

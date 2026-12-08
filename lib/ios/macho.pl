@@ -5,7 +5,9 @@
 #   macho.pl scan  <app folder>     one line per Mach-O file:  path ⇥ type ⇥ archs ⇥ platforms ⇥ encrypted (0|1)
 #   macho.pl patch <app folder> <max minos>
 #                                   every iOS slice becomes Mac Catalyst (platform 6), its versions clamped to
-#                                   [13.1, max minos]; prints  patched|kept|failed ⇥ path ⇥ why
+#                                   [13.1, max minos]; prints  patched|kept|failed ⇥ path ⇥ why – and a program that
+#                                   loads Swift libraries by @rpath looks in /System/iOSSupport/usr/lib/swift too:
+#                                   swift|noswift ⇥ path ⇥ why. Every program is made executable.
 #   macho.pl insert <file> <dylib path>
 #                                   links one more library, weakly, after all others (their numbers stay the same);
 #                                   prints  inserted|present ⇥ file – exit status 2 when its header has no room
@@ -24,8 +26,10 @@ use constant {
   LC_ENCRYPTION_INFO => 0x21, LC_ENCRYPTION_INFO_64 => 0x2c,
   LC_VERSION_MIN_MACOSX => 0x24, LC_VERSION_MIN_IPHONEOS => 0x25,
   LC_VERSION_MIN_TVOS => 0x2f, LC_VERSION_MIN_WATCHOS => 0x30,
-  LC_BUILD_VERSION => 0x32,
+  LC_BUILD_VERSION => 0x32, LC_RPATH => 0x8000001c,
   PLATFORM_IOS => 2, PLATFORM_MACCATALYST => 6,
+  # iOS' own Swift libraries (UIKit's and the like) on a Mac – the path a Mac Catalyst build looks in
+  SWIFT_SUPPORT => '/System/iOSSupport/usr/lib/swift',
 };
 my %TYPE = (1 => 'object', 2 => 'execute', 6 => 'dylib', 8 => 'bundle', 7 => 'dylinker', 0xa => 'dsym');
 my %CPU = (7 => 'i386', 12 => 'arm', 0x1000007 => 'x86_64', 0x100000c => 'arm64', 0x200000c => 'arm64_32');
@@ -175,13 +179,18 @@ sub patch_all {
     };
     my @sl = slices($fh, -s $f);
     unless (@sl) { close $fh; next }
-    my ($changed, $why) = (0, '');
+    # every program executable, as iOS installs it: some IPAs keep no file modes (ESign, zip tools on Windows), and
+    # macOS starts no program that is not ("Launchd job spawn failed", 111: invalid or missing program)
+    my $mode = (stat $f)[2] & 07777;
+    chmod($mode | 0755, $f) if ($mode & 0755) != 0755;
+    my ($changed, $why, $plat, $swift, $swiftwhy) = (0, '', 0, 0, '');
     for my $s (@sl) {
       my $i = slice_info($fh, $s->[0]);
       unless ($i) { $why = 'unreadable slice'; next }
       for my $pl (@{$i->{platforms}}) {
-        my ($plat, $minos, $sdk, $p, $kind) = @$pl;
-        next unless $plat == PLATFORM_IOS;
+        my ($plat_id, $minos, $sdk, $p, $kind) = @$pl;
+        next unless $plat_id == PLATFORM_IOS;
+        $plat = 1;
         $minos = $min_floor if $minos < $min_floor;
         $minos = $maxv if $minos > $maxv;
         $sdk = $min_floor if $sdk < $min_floor;
@@ -198,20 +207,72 @@ sub patch_all {
         }
         $i->{dirty} = 1;
       }
+      # Swift libraries by @rpath: iOS has them all in /usr/lib/swift, a Mac those of iOS' own frameworks (UIKit …)
+      # in /System/iOSSupport/usr/lib/swift – a fixed path dyld finds there by itself, @rpath only with that run path.
+      # It comes after the program's own run paths, so nothing it brings along is passed over.
+      if (swift_by_rpath($i)) {
+        my $rp = rpath_cmd(SWIFT_SUPPORT, $i->{is64});
+        my $at = $s->[0] + $i->{hdr} + $i->{sizeofcmds};
+        my $free = $i->{room} >= length($rp) ? readat($fh, $at, length $rp) : undef;
+        if (defined $free && $free !~ /[^\0]/) {
+          $i->{cmds} .= $rp;
+          $i->{ncmds}++;
+          $i->{sizeofcmds} += length $rp;
+          $i->{room} -= length $rp;
+          $i->{dirty} = $swift = 1;
+        } elsif (arch($i) =~ /^arm64e?$/) {
+          $swiftwhy = 'no room for one more run path';
+        }
+      }
       next unless $i->{dirty};
-      # header: ncmds stays, sizeofcmds may grow by 8
-      seek($fh, $s->[0] + 20, 0) or do { $why = "seek: $!"; next };
-      print {$fh} pack('V', $i->{sizeofcmds});
+      # header: ncmds and sizeofcmds, then the commands
+      seek($fh, $s->[0] + 16, 0) or do { $why = "seek: $!"; next };
+      print {$fh} pack('V2', $i->{ncmds}, $i->{sizeofcmds});
       seek($fh, $s->[0] + $i->{hdr}, 0) or do { $why = "seek: $!"; next };
       print {$fh} $i->{cmds};
       $changed = 1;
     }
     close($fh) or do { $why ||= "write: $!" };
     if ($why) { print "failed\t$rel\t$why\n"; $bad = 1 }
-    elsif ($changed) { print "patched\t$rel\t\n" }
+    elsif ($changed && $plat) { print "patched\t$rel\t\n" }
     else { print "kept\t$rel\t\n" }
+    print "swift\t$rel\t\n" if $swift && !$why;
+    print "noswift\t$rel\t$swiftwhy\n" if $swiftwhy && !$swift;
   }
   return $bad ? 2 : 0;
+}
+
+# LC_RPATH <path>, padded as the slice's load commands are
+sub rpath_cmd {
+  my ($path, $is64) = @_;
+  my $align = $is64 ? 8 : 4;
+  my $size = 12 + length($path) + 1;
+  $size += $align - $size % $align if $size % $align;
+  return pack('V3', LC_RPATH, $size, 12) . $path . ("\0" x ($size - 12 - length $path));
+}
+
+# The run paths of a slice, in order
+sub rpaths {
+  my $i = shift;
+  my ($p, @paths) = (0);
+  for (1 .. $i->{ncmds}) {
+    last if $p + 8 > $i->{sizeofcmds};
+    my ($c, $size) = unpack('V2', substr($i->{cmds}, $p, 8));
+    last if $size < 8 || $p + $size > $i->{sizeofcmds};
+    if ($c == LC_RPATH) {
+      my $off = unpack('V', substr($i->{cmds}, $p + 8, 4));
+      push @paths, unpack('Z*', substr($i->{cmds}, $p + $off, $size - $off)) if $off < $size;
+    }
+    $p += $size;
+  }
+  return @paths;
+}
+
+# Does it load a Swift library by @rpath, without looking in iOSSupport yet?
+sub swift_by_rpath {
+  my $i = shift;
+  return 0 unless grep { $_->[1] =~ m{^\@rpath/libswift[^/]*\.dylib$} } dylibs($i);
+  return !grep { $_ eq SWIFT_SUPPORT } rpaths($i);
 }
 
 sub arch {
@@ -284,17 +345,7 @@ sub deps {
   my ($i) = (grep({ arch($_) eq 'arm64' } @info), @info);
   $i or return 1;
   for my $d (dylibs($i)) { print "dylib\t$d->[1]\n" if $d->[0] != 0x80000018 }
-  my $p = 0;
-  for (1 .. $i->{ncmds}) {
-    last if $p + 8 > $i->{sizeofcmds};
-    my ($c, $size) = unpack('V2', substr($i->{cmds}, $p, 8));
-    last if $size < 8 || $p + $size > $i->{sizeofcmds};
-    if ($c == 0x8000001c) {
-      my $off = unpack('V', substr($i->{cmds}, $p + 8, 4));
-      print "rpath\t", unpack('Z*', substr($i->{cmds}, $p + $off, $size - $off)), "\n" if $off < $size;
-    }
-    $p += $size;
-  }
+  print "rpath\t$_\n" for rpaths($i);
   return 0;
 }
 

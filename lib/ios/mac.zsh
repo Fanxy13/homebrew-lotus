@@ -330,10 +330,16 @@ _iosm_register() {   # tell Launchpad and Spotlight
   return 0
 }
 
+_iosm_unregister() {   # an app that is gone (replaced under another name): out of their lists
+  [[ -n $LOTUS_IOS_NOREGISTER ]] && return 0
+  $IOSM_LSREG -u $1 >/dev/null 2>&1
+  return 0
+}
+
 # Converts the iPhone app in <app> in place (also used to sign it again): programs → Mac Catalyst, the support library,
 # entitlements, signature. Status 1 with IOSM_ERR. IOSM_DONE: "<patched programs>|<support 1/0>"
 _iosm_make_mac() {   # <app> <sandbox> <support> <identity> <work dir>
-  local app=$1 exe out line failed=
+  local app=$1 exe out line failed= noswift=
   local -i sandbox=$2 support=$3 patched=0 sup=0
   typeset -g IOSM_ERR= IOSM_DONE=
   exe=$(_iosm_pl $app/Info.plist CFBundleExecutable)
@@ -346,9 +352,11 @@ _iosm_make_mac() {   # <app> <sandbox> <support> <identity> <work dir>
       patched$'\t'*) (( patched++ )) ;;
       failed$'\t'*)  local -a p=("${(@ps:\t:)line}"); failed+="${failed:+, }$p[2] ($p[3])"
                      [[ $p[2] == $exe ]] && { IOSM_ERR="its program could not be converted: $p[3]"; return 1 } ;;
+      noswift$'\t'*) local -a p=("${(@ps:\t:)line}"); noswift+="${noswift:+, }$p[2]" ;;
     esac
   done
   [[ -n $failed ]] && ui_warn "Not converted (they will not load): $failed"
+  [[ -n $noswift ]] && ui_warn "No room to point these to iOS' Swift libraries on a Mac (they may not load): $noswift"
   if (( support )); then
     _iosm_add_support $app $exe $5
     case $? in
@@ -429,7 +437,7 @@ _iosm_convert_one() {   # <path>
 }
 
 _iosm_convert_in() {   # <input> <work dir>
-  local input=$1 work=$2 info app name id ver build exe fam dest old_ver
+  local input=$1 work=$2 info app name id ver build exe fam dest old_ver prev=
   local -i replace=0
   # ── first look: name and version, before the long work ──
   if [[ $IOSM_KIND == ipa ]]; then
@@ -440,6 +448,7 @@ _iosm_convert_in() {   # <input> <work dir>
   if [[ -n $info ]]; then
     id=$(_iosm_pl $info CFBundleIdentifier)
     name=$(_iosm_pl $info CFBundleDisplayName); [[ -z $name ]] && name=$(_iosm_pl $info CFBundleName)
+    name=${${${name//[[:space:]]##/ }# }% }      # "Subway Surf " → "Subway Surf"
     ver=$(_iosm_pl $info CFBundleShortVersionString) build=$(_iosm_pl $info CFBundleVersion)
     fam=$(_iosm_pl $info UIDeviceFamily)
   fi
@@ -453,7 +462,8 @@ _iosm_convert_in() {   # <input> <work dir>
   fi
   # ── where it goes, and whether an older one is there ──
   local fname=${IOSM_OPT[name]:-${name:-${IOSM_SRC:t:r}}}
-  fname=${${fname//[\/:]/-}##[[:space:].]#}
+  fname=${${${fname//[\/:]/-}//[[:space:]]##/ }##[[:space:].]#}   # no / or :, one space at a time, no space or dot first
+  fname=${fname% }                                               # and no space last
   [[ -n $fname ]] || fname=App
   if ! zf_mkdir -p $IOSM_OPT[to] 2>/dev/null || [[ ! -w $IOSM_OPT[to] ]]; then
     ui_error "Cannot write to ${IOSM_OPT[to]/#$HOME/~}" "" "Pick another folder: --to <folder>"
@@ -466,10 +476,15 @@ _iosm_convert_in() {   # <input> <work dir>
     ui_error "${fname}.app and ${fname} (iOS).app are taken in ${IOSM_OPT[to]/#$HOME/~}" "" "Give it another name: --name <name>"
     return 1
   fi
-  if [[ -e $dest ]]; then
-    old_ver=$(_iosm_pl $dest/Info.plist CFBundleShortVersionString)
+  # the older version: there, or under another name in that folder (Lotus 3.6.0 kept a space at the end of some)
+  if [[ -e $dest ]]; then prev=$dest
+  elif [[ -n $id ]]; then
+    for prev in $IOSM_OPT[to]/*.app(N/); do _iosm_ours $prev $id && break; prev=; done
+  fi
+  if [[ -n $prev ]]; then
+    old_ver=$(_iosm_pl $prev/Info.plist CFBundleShortVersionString)
     if (( ! IOSM_OPT[yes] )); then
-      ui_confirm "${dest:t:r} ${old_ver:+$old_ver }is in ${${dest:h}/#$HOME/~} already. Replace it${ver:+ with $ver}? Its data stays." y || { ui_blank; return 1 }
+      ui_confirm "${prev:t:r} ${old_ver:+$old_ver }is in ${${prev:h}/#$HOME/~} already. Replace it${ver:+ with $ver}? Its data stays." y || { ui_blank; return 1 }
     fi
     replace=1
   fi
@@ -501,7 +516,8 @@ _iosm_convert_in() {   # <input> <work dir>
   info=$app/Info.plist
   [[ -f $info ]] || { ui_error "No Info.plist in ${app:t}" "Without it, no Mac can start the app."; return 1 }
   id=$(_iosm_pl $info CFBundleIdentifier) exe=$(_iosm_pl $info CFBundleExecutable)
-  [[ -z $name ]] && { name=$(_iosm_pl $info CFBundleDisplayName); [[ -z $name ]] && name=$(_iosm_pl $info CFBundleName) }
+  [[ -z $name ]] && { name=$(_iosm_pl $info CFBundleDisplayName); [[ -z $name ]] && name=$(_iosm_pl $info CFBundleName)
+                      name=${${${name//[[:space:]]##/ }# }% } }
   [[ -z $ver ]] && ver=$(_iosm_pl $info CFBundleShortVersionString)
   [[ -n $exe && -f $app/$exe ]] || { ui_error "The app's program is missing" "${exe:-CFBundleExecutable} is not in ${app:t}."; return 1 }
   # ── what is in it ──
@@ -577,14 +593,15 @@ _iosm_convert_in() {   # <input> <work dir>
   # ── into place: the new one first, then the old one goes ──
   # (mv, not zsh's own: that one only renames, and --to may be another disk)
   if (( replace )); then
-    local old=$dest.lotus-old-$$
-    zf_mv -f -- $dest $old || { ui_error "Could not replace ${dest/#$HOME/~}" "Is ${dest:t:r} still open? Quit it, then try again."; return 1 }
+    local old=$prev.lotus-old-$$
+    zf_mv -f -- $prev $old || { ui_error "Could not replace ${prev/#$HOME/~}" "Is ${prev:t:r} still open? Quit it, then try again."; return 1 }
     if ! command mv -f -- $app $dest 2>/dev/null; then
-      rm -rf -- $dest; zf_mv -f -- $old $dest
+      rm -rf -- $dest; zf_mv -f -- $old $prev
       ui_error "Could not move the app to ${${dest:h}/#$HOME/~}"
       return 1
     fi
     rm -rf -- $old
+    [[ $prev != $dest ]] && { _iosm_unregister $prev; _iosm_forget $prev }
   elif ! command mv -f -- $app $dest 2>/dev/null; then
     rm -rf -- $dest
     ui_error "Could not move the app to ${${dest:h}/#$HOME/~}"

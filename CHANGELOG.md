@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.6.1 – Sideloaded IPAs open on the Mac
+
+`/ipa` converted Subway Surfers (an IPA signed with ESign, with a cheat tweak in it), but macOS did not open the app. Three things were in the way. Apps converted with 3.6.0 are repaired with `/ipa resign <app>`.
+
+- **Programs that were not executable**: ESign and zip tools on Windows keep no file modes in an IPA. iOS and Sideloadly make the programs executable when they install an app, Lotus did not – and macOS refused to start it ("Launchd job spawn failed", 111). Every program of the app is executable now.
+- **iOS' Swift libraries by `@rpath`**: Swift code that uses UIKit – here a tweak's framework – loads `@rpath/libswiftUIKit.dylib`. iOS has it in `/usr/lib/swift`, a Mac in `/System/iOSSupport/usr/lib/swift`: dyld finds a fixed path there by itself, `@rpath` only with that run path. Every program that loads Swift libraries by `@rpath` gets it now, after its own run paths. (In the game, Unity could not load, and the app closed at once.)
+- **A space at the end of the name** ("Subway Surf ") stays out of the app's file name, and the copy 3.6.0 made under the name with the space is replaced instead of kept next to the new one.
+- Tests: `tests/test-iosmac.zsh` (99 checks, 16 new) – an IPA without file modes and with a space at the end of its name, the copy under the old name replaced, `resign` repairing an app 3.6.0 converted, and a program that loads `libswiftUIKit` by `@rpath`: it starts after converting, and has the run path once after `resign`.
+- Run for real on macOS 27.2: Subway Surfers 3.62 converted again and repaired with `/ipa resign`, then opened as a Mac window – Unity loads, the tweak shows its menu. After about a minute and a half the game closes: one of the two crash reports stops in the tweak's own library (`SubwaySurfers.dylib`, at a part of iOS – FrontBoardServices – that works differently on a Mac), the other names no part. The game cannot be tried without the tweak: the cheat's makers changed the game's own code (`UnityFramework`) to jump into the tweak, and without it the app stops at its start. The Fortnite IPA was checked without opening it: its CydiaSubstrate loads Swift libraries by `@rpath` too and gets the path now, and every system library it loads at its start is on this Mac.
+
 ## 3.6.0 – iPhone apps on the Mac
 
 `/ipa` turns an iPhone or iPad app into a Mac app: Lotus switches its programs from iOS to Mac Catalyst and signs it on your Mac – no Apple ID, nothing that runs out after 7 days – and signs it again by itself when something changed. For Macs with Apple silicon.
