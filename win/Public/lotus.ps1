@@ -16,7 +16,7 @@ foreach ($pair in @(
         'bg bg', 'log log', 'features setup', 'pets pets', 'pet pets', 'feed pets', 'zetamac pets', 'clock clock',
         'caffeine caffeine', 'awake caffeine', 'ai-tool aitools',
         'plugin plugin', 'plugins plugin', 'plugin-tool plugin', 'plugin-startup plugin', 'bash-init shell',
-        'img img', 'liveserver live', 'html html', 'meshchat meshchat', 'icons icons', 'icon icons')) {
+        'img img', 'liveserver live', 'html html', 'meshchat meshchat', 'icons icons', 'icon icons', 'qr qr')) {
     $kv = $pair -split ' '
     $script:Modules[$kv[0]] = $kv[1]
 }
@@ -28,6 +28,7 @@ $script:NotOnWindows = @{
     aitools   = @('The AI program is not on Windows yet.', $true)
     shell     = @('bash-init is for bash on macOS and Linux. PowerShell has its own: lotus setup --hook', $false)
     yt        = @('/yt – a video as MP3 or MP4, or just one of its chapters – is not on Windows yet. Here /convert <link> saves the whole video as MP3 or MP4.', $true)
+    qr        = @('QR codes (/qr) are for macOS only.', $false)
 }
 
 function lotus {

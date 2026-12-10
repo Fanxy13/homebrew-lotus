@@ -96,6 +96,14 @@ lotus_os_clip_paste() {
   else return 2; fi
 }
 
+# A PNG into the clipboard as a picture
+lotus_os_clip_put_image() {
+  [[ -r $1 ]] || return 1
+  if   [[ -n $WAYLAND_DISPLAY ]] && (( $+commands[wl-copy] )); then wl-copy --type image/png < "$1"
+  elif [[ -n $DISPLAY ]] && (( $+commands[xclip] ));            then xclip -selection clipboard -t image/png -in < "$1" >/dev/null 2>&1
+  else return 2; fi
+}
+
 # What the clipboard offers, as the targets (MIME types) it lists
 _lotus_os_clip_targets() {
   if   [[ -n $WAYLAND_DISPLAY ]] && (( $+commands[wl-paste] )); then wl-paste --list-types 2>/dev/null

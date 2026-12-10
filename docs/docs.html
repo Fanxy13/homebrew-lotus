@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/lotus.css?v=3.6.1">
-  <link rel="stylesheet" href="css/pages.css?v=3.6.1">
-  <script src="js/lotus.js?v=3.6.1"></script>
+  <link rel="stylesheet" href="css/lotus.css?v=3.7.0">
+  <link rel="stylesheet" href="css/pages.css?v=3.7.0">
+  <script src="js/lotus.js?v=3.7.0"></script>
 </head>
 <body>
   <lotus-nav></lotus-nav>
@@ -23,7 +23,7 @@
 
     <nav class="toc card">
       <a href="#install">Install</a><a href="#setup">First start</a><a href="#use">Using Lotus</a><a href="#settings">Settings</a>
-      <a href="#features">Features</a><a href="#config">Configuration file</a><a href="#ai">AI providers</a><a href="#bg">Remove BG</a><a href="#editor">Image editor</a><a href="#img">Image converter</a><a href="#icons">Folder icons</a><a href="#live">Live Server</a><a href="#meshchat">MeshChat</a><a href="#pets">Pets</a><a href="#clock">Clock</a><a href="#log">Log</a><a href="#update">Update and uninstall</a>
+      <a href="#features">Features</a><a href="#config">Configuration file</a><a href="#ai">AI providers</a><a href="#bg">Remove BG</a><a href="#editor">Image editor</a><a href="#img">Image converter</a><a href="#icons">Folder icons</a><a href="#qr">QR codes</a><a href="#live">Live Server</a><a href="#meshchat">MeshChat</a><a href="#pets">Pets</a><a href="#clock">Clock</a><a href="#log">Log</a><a href="#update">Update and uninstall</a>
       <a href="#privacy">Privacy and security</a><a href="#trouble">Troubleshooting</a><a href="#changelog">Changelog</a>
     </nav>
 
@@ -99,6 +99,7 @@
         <tr><td>Weather and web</td><td>Default city, units (°C or °F), search engine (Google, DuckDuckGo, Bing, Ecosia, Brave)</td></tr>
         <tr><td>AI</td><td>Provider (automatic, Claude, Apple Intelligence, Ollama, OpenAI-compatible), how hard it thinks, model, API URL, API keys in the Keychain</td></tr>
         <tr><td>Remove BG</td><td>Model (Auto, BiRefNet, BiRefNet Lite, InSPyReNet), backend (Auto, MPS, CPU), output folder, manual refinement (offer, always, never), preview after processing, model cache</td></tr>
+        <tr><td>QR codes</td><td>Color of the dots and of the ground (with a swatch – 18 named colors, your theme's color, transparent, or any <code>#rrggbb</code> with Enter), style (square, rounded, dots), error correction (L, M, Q, H), margin, pictures as JPG, PNG or SVG and their size, folder, after saving (open it, show it in Finder, copy it, nothing), size in the terminal, a sample code</td></tr>
         <tr><td>Pets</td><td>Your pets (adopt, talk, feed, rename, personality), the pet on the start screen, <code>/help</code> with a pet, reactions to typos and finished work, what pets think with (Apple Intelligence, the AI of <code>/ai</code>, nothing)</td></tr>
         <tr><td>Diagnostics</td><td>Log level (off, errors and warnings, normal, detailed, everything), keep logs for 1–90 days, startup details, open the log</td></tr>
         <tr><td>Lotus</td><td>Manage shortcuts, run the setup again, uninstall</td></tr>
@@ -393,6 +394,21 @@ typeset -gA LOTUS_SHORTCUTS=(<span class="t-acc">'tube' 'url|https://youtube.com
       </table>
     </div>
     <p class="muted">Adopted pets are in <code>~/.config/lotus/pets.tsv</code>, your own kinds in <code>~/.config/lotus/pets/</code>, hunger and what they remember in <code>~/.local/state/lotus/</code>. A pet's name only calls it when no command, alias or function has that name.</p>
+
+    <h2 class="section" id="qr">QR codes</h2>
+    <p><code>/qr</code> makes a QR code from a text or a link and draws it in the terminal – in your colors, with half blocks, or with two columns a module when the window is big enough. Point a phone at the screen, or press <kbd>s</kbd> to save it as a picture and <kbd>c</kbd> to copy it. <code>/qr</code> alone asks what it should say and fills in a link from the clipboard.</p>
+    <div class="table-wrap">
+      <table class="docs">
+        <tr><th>Command or key</th><th>What it does</th></tr>
+        <tr><td><code>/qr https://example.com</code></td><td>The code in the terminal · <kbd>s</kbd> save as a picture · <kbd>c</kbd> copy it · <kbd>Enter</kbd> done</td></tr>
+        <tr><td><code>/qr &lt;text&gt; --png</code> · <code>--jpg</code> · <code>--svg</code></td><td>Saved in <code>~/Pictures/Lotus/QR codes</code>, named after the text, and opened. A name that is taken gets “(2)” – nothing is written over.</td></tr>
+        <tr><td><code>/qr &lt;text&gt; -o ~/Desktop/code.svg</code></td><td>As that file (its ending names the format), or into that folder</td></tr>
+        <tr><td><code>/qr &lt;text&gt; --fg navy --bg cream --style rounded</code></td><td>Other colors and another style for one code – also <code>--level L</code>…<code>H</code>, <code>--margin</code>, <code>--size</code>, <code>--copy</code></td></tr>
+        <tr><td><code>/qr wifi "Home" &lt;password&gt;</code></td><td>A code that joins your Wi-Fi: guests point the camera at it, no typing. <code>/qr wifi</code> alone asks.</td></tr>
+        <tr><td><code>/qr settings</code></td><td>The QR part of <code>/settings</code></td></tr>
+      </table>
+    </div>
+    <p class="muted">Pictures are JPG, PNG or SVG, 1024 pixels by default; PNG and SVG can have a transparent ground. Two colors that are too alike get a warning – phones may not read them. A code holds up to 2,953 bytes of text (4,296 letters and digits, 7,089 digits) at error correction L; Lotus takes more error correction when it costs no size. Everything happens on your computer, with Python 3 alone. For macOS; on Windows <code>/qr</code> says that it is for macOS only.</p>
 
     <h2 class="section" id="clock">Clock and keep awake</h2>
     <p><code>/clock</code> opens a full-screen clock in the colors of your theme. Six designs: minimal, big digits, a retro seven-segment display with faintly lit unused segments, Matrix rain that forms the digits, a round analog face drawn with braille dots, and a world clock with a day-and-night bar for every city. It uses your Mac's own clock and starts no background process.</p>

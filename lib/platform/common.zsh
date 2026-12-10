@@ -4,7 +4,7 @@
 # lib/platform/macos.zsh and lib/platform/linux.zsh both cover the whole list, so a new function cannot be forgotten.
 typeset -ga LOTUS_OS_CONTRACT=(
   lotus_os_open lotus_os_reveal lotus_os_apps lotus_os_open_app
-  lotus_os_clip_copy lotus_os_clip_paste lotus_os_clip_peek lotus_os_clip_save
+  lotus_os_clip_copy lotus_os_clip_paste lotus_os_clip_peek lotus_os_clip_save lotus_os_clip_put_image
   lotus_os_notify lotus_os_awake_start lotus_os_awake_is lotus_os_awake_stop lotus_os_awake_name
   lotus_os_volume lotus_os_media
   lotus_os_secret_get lotus_os_secret_set lotus_os_secret_del lotus_os_secret_store_name

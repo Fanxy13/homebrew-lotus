@@ -1,9 +1,11 @@
 # lotus – settings menu (lotus settings or /settings)
 # Returns 10 when lotus was uninstalled, so the shell can unload it.
+#   lotus_settings_ui [qr]     with a section: the menu opens at it (/qr settings)
 
 lotus_settings_ui() {
   emulate -L zsh
   setopt extendedglob
+  local start=$1
 
   local hush=$HOME/.hushlogin hush_mark=$LOTUS_CONF/hushlogin-by-lotus
   local -i LOTUS_HUSH=0 sel=2 i rc=0 top=1
@@ -57,6 +59,7 @@ lotus_settings_ui() {
       "choice|LOTUS_CLOCK_DESIGN|${LOTUS_L[clk_design]:-Design}|minimal=${LOTUS_L[clk_minimal]:-Minimal};big=${LOTUS_L[clk_big]:-Big};retro=${LOTUS_L[clk_retro]:-Retro};matrix=${LOTUS_L[clk_matrix]:-Matrix};analog=${LOTUS_L[clk_analog]:-Analog};world=${LOTUS_L[clk_world]:-World}"
       "choice|LOTUS_CLOCK_SECONDS|${LOTUS_L[clk_secs]:-Seconds}|1=$LOTUS_L[on];0=$LOTUS_L[off]"
       "text|LOTUS_CLOCK_ZONES|${LOTUS_L[clk_zones]:-World clock: time zones}|")
+    _ls_qr_items
     _on visualizer && items+=("choice|LOTUS_VISUAL_MODE|$LOTUS_L[visual_mode]|bars=Bars;wave=Wave;spectrum=Spectrum;particles=Particles;minimal=Minimal;circular=Circular;retro=Retro terminal;matrix=Matrix")
     if _on weather || _on web; then
       items+=("head||$LOTUS_L[head_weather]|")
@@ -119,6 +122,51 @@ lotus_settings_ui() {
     )
   }
 
+  # QR codes (/qr): colors are rows of their own kind – ←→ go through the named ones of data/qr-colors.tsv, ⏎ takes
+  # one of your own (#rrggbb); each shows a swatch of itself
+  typeset -A _ls_hex=()
+  _ls_qr_items() {
+    lotus_lang_group qr
+    local line id fgs= bgs= L
+    local -a f
+    for line in "${(@f)$(<$LOTUS_ROOT/data/qr-colors.tsv)}"; do
+      [[ $line == \#* || -z $line ]] && continue
+      f=("${(@ps:\t:)line}")
+      _ls_hex[$f[1]]=$f[2]
+      L=${LOTUS_L[qr_c_$f[1]]:-$f[4]}
+      [[ $f[3] == fg ]] && fgs+="$f[1]=$L;" || bgs+="$f[1]=$L;"
+    done
+    local -a acc=(${=LOTUS_THEMES[$LOTUS_THEME]:-$LOTUS_THEMES[matcha]})
+    _ls_hex[theme]=$acc[3] _ls_hex[transparent]=
+    fgs+="theme=$LOTUS_L[qr_theme];white=$LOTUS_L[qr_c_white]"
+    bgs+="transparent=$LOTUS_L[qr_transparent];black=$LOTUS_L[qr_c_black]"
+    items+=(
+      "head||$LOTUS_L[head_qr]|"
+      "color|LOTUS_QR_FG|$LOTUS_L[qr_fg]|$fgs"
+      "color|LOTUS_QR_BG|$LOTUS_L[qr_bg]|$bgs"
+      "choice|LOTUS_QR_STYLE|$LOTUS_L[qr_style]|square=$LOTUS_L[qr_st_square];rounded=$LOTUS_L[qr_st_rounded];dots=$LOTUS_L[qr_st_dots]"
+      "choice|LOTUS_QR_LEVEL|$LOTUS_L[qr_level]|L=$LOTUS_L[qr_lv_L];M=$LOTUS_L[qr_lv_M];Q=$LOTUS_L[qr_lv_Q];H=$LOTUS_L[qr_lv_H]"
+      "choice|LOTUS_QR_MARGIN|$LOTUS_L[qr_margin]|0=$LOTUS_L[qr_mg_none];1=$LOTUS_L[qr_mg_one];2=${LOTUS_L[qr_mg_n]//\%s/2};4=$LOTUS_L[qr_mg_std];6=${LOTUS_L[qr_mg_n]//\%s/6}"
+      "choice|LOTUS_QR_FORMAT|$LOTUS_L[qr_format]|jpg=JPG;png=PNG;svg=SVG"
+      "choice|LOTUS_QR_SIZE|$LOTUS_L[qr_size]|512=512 px;1024=1024 px;2048=2048 px;4096=4096 px"
+      "path|LOTUS_QR_OUTPUT|$LOTUS_L[qr_output]|qrout"
+      "choice|LOTUS_QR_AFTER|$LOTUS_L[qr_after]|open=$LOTUS_L[qr_af_open];reveal=$LOTUS_L[qr_af_reveal];copy=$LOTUS_L[qr_af_copy];none=$LOTUS_L[qr_af_none]"
+      "choice|LOTUS_QR_TERM|$LOTUS_L[qr_term]|auto=$LOTUS_L[qr_tm_auto];small=$LOTUS_L[qr_tm_small];large=$LOTUS_L[qr_tm_large]"
+      "action|qrpreview|$LOTUS_L[qr_preview]|")
+  }
+
+  # A swatch of a color: ██ in it (a transparent ground as a checkerboard ▚) → REPLY
+  _ls_swatch() {
+    local v=$1 rgb=
+    if [[ -n ${_ls_hex[$v]+x} ]]; then v=$_ls_hex[$v]; fi
+    if [[ -z $v ]]; then REPLY=$'\e['"${LOTUS_C[dim]}m▚▚"$'\e[0m'; return; fi
+    if [[ $v == *\;*\;* ]]; then rgb=$v
+    elif [[ $v == \#[0-9a-fA-F](#c6) ]]; then rgb="$(( 16#${v[2,3]} ));$(( 16#${v[4,5]} ));$(( 16#${v[6,7]} ))"
+    else REPLY='  '; return; fi
+    lotus_sgr $rgb
+    REPLY=$'\e['"${REPLY}m██"$'\e[0m'
+  }
+
   _ls_field() { reply=("${(@s:|:)items[$1]}") }
 
   _ls_move() {
@@ -153,7 +201,14 @@ lotus_settings_ui() {
                         || shown=$'\e['"${dim}m○ ${(L)LOTUS_L[off]}"$'\e[0m' ;;
         choice) vals=(${(s:;:)reply[4]}); keys=(${vals%%=*})
                 shown=${${vals[${keys[(i)$v]}]}#*=}
+                [[ -z $shown ]] && shown=$v
                 (( i == sel )) && shown="‹ $shown ›" ;;
+        color)  vals=(${(s:;:)reply[4]}); keys=(${vals%%=*})
+                shown=${${vals[${keys[(Ie)$v]}]}#*=}
+                [[ -z $shown ]] && shown="$v"$'\e['"${dim}m ($LOTUS_L[qr_own])"$'\e[0m'
+                _ls_swatch $v
+                (( i == sel )) && shown="‹ $shown ›"$'\e['"${dim}m  ⏎ #rrggbb"$'\e[0m'
+                shown="$REPLY $shown" ;;
         text)   shown=${v:-$'\e['"${dim}m–"$'\e[0m'}; (( i == sel )) && shown+=$'\e['"${dim}m  $LOTUS_L[edit]"$'\e[0m' ;;
         action) shown=; (( i == sel )) && shown=$'\e['"${dim}m$LOTUS_L[run]"$'\e[0m' ;;
       esac
@@ -221,8 +276,33 @@ lotus_settings_ui() {
         msg=$'\e['"${LOTUS_C[key]}m$LOTUS_L[saved]"$'\e[0m'
         return ;;
       path)
-        _ls_run bg bg output
+        case $reply[4] in
+          qrout) _ls_run qr qr output ;;
+          *)     _ls_run bg bg output ;;
+        esac
         return ;;
+      color)
+        if [[ $1 == edit ]]; then
+          local new hex
+          print -n $'\e['"${LINES:-24};1H"$'\e[K\e[?25h  '"$reply[3] – $LOTUS_L[qr_hex_prompt]: "
+          read -r new
+          print -n $'\e[?25l'
+          new=${${new##[[:space:]]#}%%[[:space:]]#}
+          [[ -z $new ]] && return
+          hex=${(L)new#\#}
+          [[ $hex == [0-9a-f](#c3) ]] && hex=${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}
+          if [[ $hex != [0-9a-f](#c6) ]]; then
+            msg=$'\e[38;5;203m'"${LOTUS_L[qr_hex_bad]//\%s/$new}"$'\e[0m'
+            return
+          fi
+          typeset -g $k="#$hex"
+        else
+          vals=(${(s:;:)reply[4]}); keys=(${vals%%=*})
+          j=${keys[(Ie)${(P)k}]}
+          (( j == 0 && $1 < 0 )) && j=1
+          (( j = (j - 1 + $1 + ${#keys}) % ${#keys} + 1 ))
+          typeset -g $k=$keys[j]
+        fi ;;
       choice)
         vals=(${(s:;:)reply[4]}); keys=(${vals%%=*})
         j=${keys[(i)${(P)k}]}
@@ -247,6 +327,7 @@ lotus_settings_ui() {
           bgmodels)  _ls_run bg bg models ;;
           log)       _ls_run log log ;;
           pets)      _ls_run pets pets ;;
+          qrpreview) _ls_run qr qr preview ;;
         esac
         return ;;
     esac
@@ -260,8 +341,9 @@ lotus_settings_ui() {
       lotus_save
       _lotus_log_max=-1
       lotus_lang
+      lotus_lang_group qr          # the texts of the QR rows (lotus_lang starts the groups again)
       lotus_colors
-      [[ $k == (LOTUS_LANG|LOTUS_LOGO_THEME) ]] && _ls_items
+      [[ $k == (LOTUS_LANG|LOTUS_LOGO_THEME|LOTUS_THEME) ]] && _ls_items
     fi
     msg=$'\e['"${LOTUS_C[key]}m$LOTUS_L[saved]"$'\e[0m'
   }
@@ -275,6 +357,7 @@ lotus_settings_ui() {
   }
 
   _ls_items
+  [[ $start == qr ]] && _ls_reselect "color|LOTUS_QR_FG"
   print -n $'\e[?1049h\e[?25l\e[2J'
   trap 'print -n "\e[?1049l\e[?25h"' EXIT
   trap 'return 130' INT
@@ -288,7 +371,8 @@ lotus_settings_ui() {
     case $key in
       $'\e[A'|k)                  _ls_move -1 ;;
       $'\e[B'|j)                  _ls_move 1 ;;
-      $'\e[C'|l|' '|$'\n'|$'\r')  _ls_change 1 ;;
+      $'\n'|$'\r')               _ls_field $sel; if [[ $reply[1] == color ]]; then _ls_change edit; else _ls_change 1; fi ;;
+      $'\e[C'|l|' ')             _ls_change 1 ;;
       $'\e[D'|h)                  _ls_field $sel; [[ $reply[1] == (text|action|path) ]] || _ls_change -1 ;;
       v|p)                        _ls_preview ;;
       r)  if _ls_ask "$LOTUS_L[confirm_reset] "; then
@@ -304,7 +388,7 @@ lotus_settings_ui() {
     esac
   done
 
-  unfunction _ls_items _ls_field _ls_move _ls_draw _ls_ask _ls_run _ls_change _ls_preview _ls_reselect _on
+  unfunction _ls_items _ls_qr_items _ls_swatch _ls_field _ls_move _ls_draw _ls_ask _ls_run _ls_change _ls_preview _ls_reselect _on
   if (( rc == 10 )); then
     print -n $'\e[?1049l\e[?25h'
     source $LOTUS_ROOT/lib/cmd/system.zsh
