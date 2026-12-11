@@ -85,6 +85,12 @@ Images	-	bg remove	/bg remove --cpu <image>	Run on the CPU instead of the Apple 
 Images	-	bg models	/bg models	Models on this Mac: download, check, remove	/bg models	0
 Images	-	bg output	/bg output	Change where the PNGs go	/bg output	0
 Images	-	bg	/bg help	Help for Remove BG	/bg help	0
+QR codes	/qr	qr	/qr <text or link>	A QR code in the terminal – then s saves it as a picture (JPG, PNG or SVG), c copies it	/qr https://github.com/Fanxy13/homebrew-lotus	0
+QR codes	-	qr	/qr	Asks what the QR code should say – a link in the clipboard is filled in	/qr	0
+QR codes	-	qr	/qr <text> --jpg	Saved as a picture in your QR folder and opened – also --png, --svg; -o <file or folder> saves it there	/qr https://example.com --png	0
+QR codes	-	qr	/qr <text> --fg navy --style rounded	Colors and style for one code: --fg, --bg (a name, #rrggbb or transparent), --style square, rounded or dots, --level L to H, --margin, --size	/qr hello --fg "#1d4ed8" --bg cream	0
+QR codes	-	qr wifi	/qr wifi [name] [password]	A code that joins your Wi-Fi: guests point the camera at it – no typing	/qr wifi	0
+QR codes	-	qr settings	/qr settings	Colors, style, error correction, size, format, folder and what happens after saving – the QR part of /settings	/qr settings	0
 Shortcuts	-	shortcuts	/lotus shortcuts	View and manage your own commands	/lotus shortcuts	0
 Shortcuts	-	shortcut add	lotus shortcut add <name> <target>	Add a shortcut to a link, app or folder	lotus shortcut add tube https://youtube.com	0
 Shortcuts	-	shortcut rm	lotus shortcut rm <name>	Delete a shortcut	lotus shortcut rm tube	0

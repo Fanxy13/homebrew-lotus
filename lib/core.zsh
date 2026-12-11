@@ -1,6 +1,6 @@
 # lotus – core functions. Loaded by init.zsh (shell) and bin/lotus (command).
 
-typeset -g LOTUS_VERSION=3.6.1
+typeset -g LOTUS_VERSION=3.7.0
 typeset -g LOTUS_ROOT=${${(%):-%x}:A:h:h}
 typeset -g LOTUS_CONF=${XDG_CONFIG_HOME:-$HOME/.config}/lotus
 typeset -g LOTUS_CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/lotus
@@ -31,6 +31,7 @@ typeset -ga LOTUS_KEYS=(
   LOTUS_BG_READY LOTUS_BG_MODEL LOTUS_BG_BACKEND LOTUS_BG_OUTPUT LOTUS_BG_REFINE LOTUS_BG_PREVIEW
   LOTUS_LOG_LEVEL LOTUS_LOG_RETENTION LOTUS_LOG_STARTUP
   LOTUS_PET_START LOTUS_PET_HELP LOTUS_PET_REACT LOTUS_PET_BRAIN
+  LOTUS_QR_FG LOTUS_QR_BG LOTUS_QR_STYLE LOTUS_QR_LEVEL LOTUS_QR_MARGIN LOTUS_QR_FORMAT LOTUS_QR_SIZE LOTUS_QR_OUTPUT LOTUS_QR_AFTER LOTUS_QR_TERM
   LOTUS_SHELLS
   LOTUS_CONFIGURED LOTUS_CONFIG_VERSION
 )
@@ -59,6 +60,12 @@ lotus_defaults() {
   # who answers for the pets: Apple Intelligence on a Mac, the AI of /ai everywhere else
   typeset -g LOTUS_PET_START=1 LOTUS_PET_HELP=1 LOTUS_PET_REACT=1 LOTUS_PET_BRAIN=ai
   [[ $LOTUS_OS == macos ]] && LOTUS_PET_BRAIN=apple
+  # QR codes (/qr): the dots and the ground (a name of data/qr-colors.tsv, #rrggbb, theme, transparent), square · rounded · dots,
+  # error correction L M Q H, the light border in modules, pictures as jpg · png · svg of that many pixels, then open · reveal ·
+  # copy · none; in the terminal auto · small · large
+  typeset -g LOTUS_QR_FG=black LOTUS_QR_BG=white LOTUS_QR_STYLE=square LOTUS_QR_LEVEL=M LOTUS_QR_MARGIN=4 LOTUS_QR_FORMAT=jpg LOTUS_QR_SIZE=1024
+  typeset -g LOTUS_QR_OUTPUT='~/Pictures/Lotus/QR codes'
+  typeset -g LOTUS_QR_AFTER=open LOTUS_QR_TERM=auto
   # which shells show Lotus: zsh, bash or both (empty: the one you log in with)
   typeset -g LOTUS_SHELLS=
   typeset -g LOTUS_CONFIGURED=0 LOTUS_CONFIG_VERSION=0
@@ -183,7 +190,7 @@ lotus_save() {
   if [[ $1 != quiet ]] && (( ${#changed} )); then
     lotus_log INFO settings "Changed: ${changed#LOTUS_}"
     for k in $changed; do
-      [[ $k == (LOTUS_NAME|LOTUS_WEATHER_LOCATION|LOTUS_BG_OUTPUT|LOTUS_AI_URL) ]] && continue
+      [[ $k == (LOTUS_NAME|LOTUS_WEATHER_LOCATION|LOTUS_BG_OUTPUT|LOTUS_QR_OUTPUT|LOTUS_AI_URL) ]] && continue
       lotus_log DEBUG settings "${k#LOTUS_} = ${(P)k}"
     done
   fi

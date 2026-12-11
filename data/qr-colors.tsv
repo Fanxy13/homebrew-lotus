@@ -1,0 +1,20 @@
+# The colors /settings → QR codes offers, by name (lib/qr/draw.py reads the same file). A color of your own: #rrggbb.
+# id	color	for	English label
+black	#000000	fg	Black
+graphite	#3a3a3c	fg	Graphite
+navy	#14213d	fg	Navy
+blue	#1d4ed8	fg	Blue
+teal	#0f766e	fg	Teal
+green	#15803d	fg	Green
+purple	#6d28d9	fg	Purple
+berry	#9d174d	fg	Berry
+red	#b91c1c	fg	Red
+brown	#78350f	fg	Brown
+white	#ffffff	bg	White
+cream	#fffbeb	bg	Cream
+gray	#f3f4f6	bg	Light gray
+mint	#ecfdf5	bg	Mint
+sky	#eff6ff	bg	Sky
+rose	#fff1f2	bg	Rose
+lavender	#f5f3ff	bg	Lavender
+lemon	#fefce8	bg	Lemon

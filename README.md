@@ -168,6 +168,11 @@ Everything from 2.0 and 2.1 stays, and your settings carry over (also from 2.2 t
 | | `/icons set star.png Projects Photos`, `/icons set star.png --all` | Without questions: names of folders on the Desktop, or paths · every folder of the Desktop |
 | | `/icons reset`, `/icons reset --all` | The normal icons again – choose them from a list · all that have a picture of their own |
 | | `/icons list`, `/icons check` | The folders and which have a picture of their own · what it needs, and whether you have it |
+| QR codes | `/qr <text or link>` | A QR code in the terminal – then `s` saves it as a picture, `c` copies it. `/qr` alone asks (a link in the clipboard is filled in) |
+| | `/qr <text> --jpg`, `--png`, `--svg`, `-o <file>` | Saved as a picture in `~/Pictures/Lotus/QR codes` and opened · as that file |
+| | `/qr <text> --fg navy --bg cream --style rounded` | Colors and style for one code – `--level L`…`H`, `--margin`, `--size`, `--copy` |
+| | `/qr wifi`, `/qr wifi "Home" <password>` | A code that joins your Wi-Fi – guests point the camera at it |
+| | `/qr settings` | Colors, style, error correction, picture size, format, folder (macOS) |
 | Pets | `/pets` | Your pets: adopt up to 3, talk, feed, rename, personality, settings |
 | | `mochi`, `mochi how was your day?` | Type a pet's name to talk to it – alone for a chat, or with a message |
 | | `/feed mochi` | Feed a pet |
@@ -196,6 +201,7 @@ lotus shortcut add tube "https://www.youtube.com/results?search_query={q}"
 /convert                       # every converter of Lotus in one list
 /yt convert https://example.com/video   # then pick MP3 or MP4 – all of it or one chapter
 /bg remove ~/Pictures/portrait.jpg   # → ~/Pictures/Lotus/Background Removed/portrait_no_bg.png
+/qr https://example.com --png  # → ~/Pictures/Lotus/QR codes/QR example.com.png
 ```
 
 ## The AI in your browser
@@ -501,6 +507,38 @@ On a Mac and on Windows nothing has to be installed. The screens are the same on
 Macs and Windows machines, though nobody has looked at a Finder or Explorer window yet – Linux *partial*
 (`data/platform-matrix.tsv` says what is tested where).
 
+## QR codes
+
+`/qr` makes a QR code from a text or a link – in the terminal first, as a picture when you want one:
+
+```bash
+/qr https://example.com                       # in the terminal; s saves it, c copies it, ⏎ done
+/qr                                           # asks what it should say – a link in the clipboard is filled in
+/qr "https://example.com/?a=1&b=2" --png      # saved in ~/Pictures/Lotus/QR codes and opened
+/qr hello -o ~/Desktop/hello.svg              # as that file (its ending names the format), or into a folder
+/qr hello --fg "#1d4ed8" --bg cream --style dots --copy   # other colors for one code – shown, and copied as a picture
+/qr wifi "Home Wi-Fi" "my password"           # guests point the camera at it and join – no typing
+/qr settings                                  # the QR part of /settings
+```
+
+- **In the terminal** the code is drawn with half blocks (`▀`), or with two columns a module when the window is big
+  enough – in your colors, with 24-bit color or the 256 colors of the terminal. Without a terminal (`/qr hi | cat`) it is
+  plain text. A code that is too wide for the window says how many columns it needs.
+- **As a picture**: JPG, PNG or SVG, 1024 pixels by default (64 to 8192). PNG and SVG can have a transparent ground; a
+  JPG puts it on white. A name that is taken gets " (2)" – nothing is written over. After saving the picture is opened,
+  shown in Finder, copied or left alone, as you set it.
+- **Colors and the rest** – in `/settings` → *QR codes*, or for one code with options: the color of the dots and the
+  ground (18 named colors, the color of your theme, or any `#rrggbb`), the style (square, rounded, dots), error correction
+  (L 7 %, M 15 %, Q 25 %, H 30 % – Lotus takes more when it costs no size), the light margin, the size and format of
+  pictures, the folder, and the size in the terminal. Two colors that are too alike get a warning: phones may not read them.
+- **Long texts** fit up to the limits of a QR code (version 40): 2,953 bytes of text, 4,296 letters and digits, 7,089 digits
+  at error correction L. Digits and capital letters are packed tighter on their own; other languages and emoji work too (UTF-8).
+
+How it works: `lib/qr/qrcode.py` makes the code as ISO/IEC 18004 describes it (Reed–Solomon error correction, all eight
+masks scored), `lib/qr/draw.py` draws it for the terminal and as PNG and SVG, and `lib/qr/jpeg.py` writes the JPEG
+itself – Python 3 alone, nothing to install. Nothing leaves your computer. QR codes are for macOS; on Linux they work the
+same way (tested there), Windows says that `/qr` is for macOS only.
+
 ## Remove BG
 
 ```bash
@@ -590,6 +628,7 @@ torchvision, which Remove BG needs, have no build for it on PyPI yet (PyTorch ha
 - Weather city and units, search engine, AI provider, model and how hard it thinks, improving prompts, visualizer mode
 - AI web chat: open its menu, start it with the terminal, allow other devices (with the key)
 - Remove BG: model, backend, output folder, manual refinement, preview, model cache
+- QR codes: color of the dots and of the ground (with a swatch – Enter takes any `#rrggbb`), style, error correction, margin, format and size of pictures, folder, what happens after saving, size in the terminal, a sample code
 - Pets: your pets, the pet on the start screen, `/help` with a pet, reactions, what pets think with (Apple Intelligence, the AI of `/ai`, nothing)
 - Diagnostics: log level (off, errors and warnings, normal, detailed, everything), how long logs are kept, startup details
 - Shortcuts, setup again, reset, **uninstall**
@@ -653,6 +692,7 @@ is written as `~`. Normal level writes errors, warnings and important events; `d
 | `lib/cmd/plugin.zsh`, `plugins/`, `packs/`, `PLUGINS.md` | Plugins: the sandbox, the commands, AI tools and start screen lines of plugins, the installer and packs – the examples and the guide |
 | `lib/settings.zsh`, `lib/lang/` | Settings menu and translations (`<group>.<lang>.zsh` load with their screen) |
 | `data/` | Commands, features, Remove BG models, themes, app catalog, iOS tools, project links |
+| `lib/qr/` | `/qr`: the QR encoder (`qrcode.py`), the terminal, PNG and SVG (`draw.py`), the JPEG writer (`jpeg.py`) – Python 3 alone; `lib/cmd/qr.zsh` is the command |
 | `lib/ios/` | `/ipa`: the converter (`mac.zsh`), the Mach-O patcher (`macho.pl`) and the support library for converted apps (`keychain.c`, `groups.m`) |
 | `logos/` | Built-in logos (`scripts/make-logos.py` derives them from the classic lotus, `scripts/make-logo-art.py` draws the Apple and the flag of Earth) |
 | `docs/` | Website, deployed with `data/` and `logos/` by `.github/workflows/pages.yml` |

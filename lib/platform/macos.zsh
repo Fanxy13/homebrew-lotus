@@ -34,6 +34,13 @@ lotus_os_clip_peek() {
 # The clipboard as files: copied files as they are, an image saved as PNG to <out.png> – one path per line
 lotus_os_clip_save() { osascript -l JavaScript $LOTUS_ROOT/lib/bg/clipboard.js save "$1" 2>/dev/null }
 
+# A PNG into the clipboard as a picture (paste it into Messages, Mail, Keynote …)
+lotus_os_clip_put_image() {
+  [[ -r $1 ]] || return 1
+  osascript -e 'on run argv' -e 'set the clipboard to (read (POSIX file (item 1 of argv)) as «class PNGf»)' -e 'end run' \
+    "${1:a}" >/dev/null 2>&1
+}
+
 # ── Notifications, keep awake ─────────────────────────────────
 
 lotus_os_notify() {   # <title> <text>
