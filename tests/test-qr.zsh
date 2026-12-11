@@ -253,7 +253,9 @@ lotus_defaults
 check_eq "the defaults" "$LOTUS_QR_FG $LOTUS_QR_BG $LOTUS_QR_STYLE $LOTUS_QR_LEVEL $LOTUS_QR_FORMAT $LOTUS_QR_SIZE" "black white square M jpg 1024"
 check "the QR settings are saved" eval '(( ${LOTUS_KEYS[(Ie)LOTUS_QR_FG]} && ${LOTUS_KEYS[(Ie)LOTUS_QR_OUTPUT]} && ${LOTUS_KEYS[(Ie)LOTUS_QR_TERM]} ))'
 local -a fgs=(${(f)"$(awk -F'\t' '$3 == "fg" { print $1 }' $LOTUS_ROOT/data/qr-colors.tsv)"})
-check "every color of data/qr-colors.tsv is a #rrggbb" eval '! grep -v "^#" $LOTUS_ROOT/data/qr-colors.tsv | awk -F"\t" "\$2 !~ /^#[0-9a-f]{6}\$/" | grep -q .'
+# (in zsh: mawk, Debian's awk, knows no {6})
+local -a qcols=(${(f)"$(grep -v '^#' $LOTUS_ROOT/data/qr-colors.tsv | cut -f2)"})
+check "every color of data/qr-colors.tsv is a #rrggbb" eval '(( ${#qcols} > 10 )) && [[ -z ${(M)qcols:#^(\#[0-9a-f](#c6))} ]]'
 check "the default color is one of them" eval '(( ${fgs[(Ie)black]} ))'
 
 # --- the texts: every key in every language, the colors named ---
