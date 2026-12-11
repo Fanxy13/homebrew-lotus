@@ -13,6 +13,14 @@
 - Tests: `tests/test-qr.zsh` (80 checks) – the capacities and alignment patterns of the standard, the same codes as the Live Server's encoder (versions 1 to 10), six codes of every mode up to version 40 that OpenCV read when they were made, Wi-Fi texts escaped, file names, colors and contrast; a PNG read back module by module, the JPEG's markers, SVG in every style, the terminal's sizes; the helper's exit codes (too long, too wide, cannot write); `/qr` without a terminal, saving, " (2)", `-o`, wrong options and colors, Wi-Fi; settings that are not possible fall back to the defaults; every text in every language.
 - Run for real on Linux, in a real terminal (a pseudo terminal drawn to a picture): the code on the screen, saving with `s`, `/qr settings` with a color of your own, the sample code – OpenCV read the codes from the screen and from the pictures, 180 codes at the limits of every version, level and mode among them, and the JPEGs open in PIL, ImageMagick and OpenCV. Not run on a Mac yet: opening the picture with `open` and copying it with `osascript` are the Mac's own parts.
 
+### The album cover again
+
+The album cover on the start screen did not come, sometimes or not at all. Two causes:
+
+- **fastfetch 2.70 has no MediaRemote helper any more.** Since macOS 15.4 only Apple's programs may ask what plays, and Lotus ran fastfetch's helper with Apple's perl. fastfetch 2.70 (Homebrew's now) asks MediaRemote itself and has no helper – so no cover came. Lotus now notices this and asks fastfetch itself: its `media-cover` logo hands over the cover as an iTerm image, which Lotus decodes into a picture file (`lotus_os_media_cover` in `lib/platform/macos.zsh`). fastfetch up to 2.69 is asked as before.
+- **A cover that comes late was given up.** A player that loads the cover from the internet (Spotify, after a new song) gives it to macOS seconds after the song. Lotus asked three times, and only when the now-playing lines changed – a player that reports no progress got no second question. The live loop now asks at every update for 30 seconds (`LOTUS_ART_WAIT`), whether the lines change or not.
+- Tests: `tests/test-art.zsh` (83 checks, 13 new) – a stand-in for fastfetch 2.70 (what plays, the cover as a file, the same picture as the player's, a song without a cover, nothing playing, the config it gets); a cover that comes at the 5th update with the lines unchanged, a song without a cover that is no longer asked for after 30 seconds, and the start screen that waits for its cover. Not run on a Mac: fastfetch 2.70's own output was taken from its source code.
+
 ## 3.6.1 – Sideloaded IPAs open on the Mac
 
 `/ipa` converted Subway Surfers (an IPA signed with ESign, with a cheat tweak in it), but macOS did not open the app. Three things were in the way. Apps converted with 3.6.0 are repaired with `/ipa resign <app>`.

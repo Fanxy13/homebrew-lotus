@@ -36,11 +36,13 @@ _lotus_live_start() {
       zselect -t $wait 2>/dev/null || [[ $? == 1 ]] || sleep $(( wait / 100 ))
       lotus_np_get
       cur=${(F)reply}
-      [[ $cur == $last ]] && continue
-      last=$cur
-      print -n -- $'\e7\e[?7l'"\e[${LOTUS_NP_ROW};${LOTUS_NP_COL}H"$'\e[0m\e[K'"${reply[1]}\e[$((LOTUS_NP_ROW + 1));${LOTUS_NP_COL}H"$'\e[0m\e[K'"${reply[2]}"$'\e[0m\e[?7h\e8' \
-        > /dev/tty 2>/dev/null || exit
-      lotus_art_live "$reply[1]" "$reply[2]"    # another song → its cover, stopped → the logo
+      if [[ $cur != $last ]]; then
+        last=$cur
+        print -n -- $'\e7\e[?7l'"\e[${LOTUS_NP_ROW};${LOTUS_NP_COL}H"$'\e[0m\e[K'"${reply[1]}\e[$((LOTUS_NP_ROW + 1));${LOTUS_NP_COL}H"$'\e[0m\e[K'"${reply[2]}"$'\e[0m\e[?7h\e8' \
+          > /dev/tty 2>/dev/null || exit
+      fi
+      # another song → its cover, stopped → the logo; and a cover that comes late, even while the lines stay
+      lotus_art_live "$reply[1]" "$reply[2]"
     done
   } &!
   _lotus_live_pid=$!

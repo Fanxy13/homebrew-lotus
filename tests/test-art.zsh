@@ -186,6 +186,38 @@ FAKE
   }
 fi
 
+# macOS with fastfetch 2.70 and on: no MediaRemote helper for Apple's perl – fastfetch is asked itself, and its
+# "media-cover" logo brings the cover as an iTerm image. A stand-in prints what fastfetch prints, whatever this system is.
+base64 < $HOME/cover.jpeg | tr -d '\n' >| $HOME/cover.b64
+print -r -- "#!/bin/sh
+printf '%s\\n' \"\$*\" >> $HOME/ff.args
+case \$FAKE_FF in
+  none)    printf '\\033[?7lno media\\n\\033[?7h' ;;
+  nocover) printf '\\033[?7l\\033[3C\\033[1m \\033[0m: \\037Playing\\037Song 2\\037Artist 2\\037\\037\\n\\033[?7h' ;;
+  *)       printf '\\033[?25l\\033[?7l\\033]1337;File=inline=1;width=2;height=1;preserveAspectRatio=1:%s\\007\\n\\033[1A\\033[3C\\033[1m \\033[0m: \\037Playing\\037Song\\037Artist\\037Album\\037\\n\\033[?25h\\033[?7h' \"\$(cat $HOME/cover.b64)\" ;;
+esac" >| $HOME/ff
+chmod +x $HOME/ff
+mac_media() {   # [none|nocover] → what lotus_os_media_cover of macos.zsh gives: <status>|<fields>|<fastfetch asked itself>
+  ( export FAKE_FF=$1
+    source $LOTUS_ROOT/lib/platform/macos.zsh
+    LOTUS_FF=$HOME/ff
+    lotus_os_media_cover
+    print -r -- "$?|${(j:|:)reply}|${_lotus_os_ff_nohelper:+yes}" )
+}
+out=$(mac_media)
+cover=${${(s:|:)out}[6]}
+check_eq "fastfetch 2.70: what plays, from fastfetch itself" "${out%|*|*}" "0|Playing|Song|Artist|Album"
+check "fastfetch 2.70: its cover, as a picture file" cmp -s $HOME/cover.jpeg "$cover"
+check "named like fastfetch's own, for lotus_cover to remove" eval '[[ $cover == /*/ff_[[:alnum:]-]##.jpg ]]'
+rm -f -- $cover
+[[ -x /usr/bin/perl ]] && check_eq "no helper in it: from now on fastfetch is asked at once" "${out##*|}" "yes"
+check_has "the image logo needs --pipe false" "$(<$HOME/ff.args)" "--pipe false"
+check_has "and a config that asks for the media cover" "$(<$LOTUS_CACHE/cover-1.jsonc)" '"source": "media-cover"'
+(( $+commands[python3] )) && check "the config is valid JSON (after its comment)" \
+  python3 -c 'import json, sys; json.loads(open(sys.argv[1]).read().split("\n", 1)[1])' $LOTUS_CACHE/cover-1.jsonc
+check_eq "a song without a cover (yet): what plays, no file" "$(mac_media nocover)" "0|Playing|Song 2|Artist 2|||${out##*|}"
+check_eq "nothing plays: nothing" "${$(mac_media none)%%|*}" "1"
+
 # ── The start screen: which art, how big ──────────────────────
 
 LOTUS_LOGO=lotus LOTUS_LOGO_THEME=1 LOTUS_NP_ON=1 LOTUS_COVER=1 STATE=Paused
@@ -230,3 +262,39 @@ check_has "the logo in its place" "$(<$LOTUS_ART_TTY)" $'\e[3;3H\e[0;1;'"$LOTUS_
 LOTUS_NP_ROW=0; : >| $LOTUS_ART_TTY
 STATE=Playing; lotus_art_live "♫ Other — Artist" "  [··········] 00:01 / 03:00  ▶ playing"
 check_eq "start screen no longer on screen: nothing drawn" "$(<$LOTUS_ART_TTY)" ""
+
+# ── Live: a cover that macOS gives late ───────────────────────
+
+# a player that loads the cover from the internet: macOS knows the song at once, its cover only a few updates later
+LOTUS_NP_ROW=21 LOTUS_NP_IDX=21
+STATE=Paused; COLUMNS=140; lotus_art_pick 22
+LOTUS_ART_KEY=
+typeset -gi late=4
+lotus_cover_query() {   # the cover comes with the 5th question
+  local t=
+  if (( late-- <= 0 )); then t=${TMPDIR%/}/ff_LOTUSTEST-$$.jpeg; cp $HOME/cover.jpeg $t; fi
+  reply=(Playing "$SONG" "Artist" "Album" $t)
+}
+SONG=Late
+repeat 4 lotus_art_live "♫ Late — Artist" "  [··········] 00:01 / 03:00  ▶ playing"
+check "the song plays, its cover is not there yet: the logo" eval '[[ $LOTUS_ART_SHOWN == $LOTUS_CACHE/art/* ]]'
+: >| $LOTUS_ART_TTY
+lotus_art_live "♫ Late — Artist" "  [··········] 00:01 / 03:00  ▶ playing"
+check "it comes at the 5th update – the lines the same all along: drawn" eval '[[ $LOTUS_ART_SHOWN == $LOTUS_CACHE/covers/* ]]'
+check_has "in the logo's place" "$(<$LOTUS_ART_TTY)" $'\e[1;3H\e[38;2;'
+# a song that has no cover: asked for LOTUS_ART_WAIT seconds, then no more
+SONG=Never late=1000
+lotus_art_live "♫ Never — Artist" "  [··········] 00:01 / 03:00  ▶ playing"
+check "a song without a cover: the logo" eval '[[ $LOTUS_ART_SHOWN == $LOTUS_CACHE/art/* ]]'
+check "and its cover is waited for" eval '(( _lotus_art_since > 0 ))'
+(( _lotus_art_since -= LOTUS_ART_WAIT + 1 )); late=0
+lotus_art_live "♫ Never — Artist" "  [··········] 00:01 / 03:00  ▶ playing"
+check "after LOTUS_ART_WAIT seconds: no longer asked" eval '[[ $LOTUS_ART_SHOWN == $LOTUS_CACHE/art/* ]] && (( _lotus_art_since == 0 && late == 0 ))'
+# at the start screen already: lotus_art_pick found no cover for the playing song – the live loop waits for it
+SONG=Start late=1000 LOTUS_ART_KEY="♫ Start — Artist"
+lotus_art_pick 22
+check "the start screen without the cover: it is waited for" eval '(( _lotus_art_since > 0 ))'
+late=0
+lotus_art_live "♫ Start — Artist" "  [··········] 00:01 / 03:00  ▶ playing"
+check "and drawn when it comes" eval '[[ $LOTUS_ART_SHOWN == $LOTUS_CACHE/covers/* ]]'
+rm -f -- ${TMPDIR%/}/ff_LOTUSTEST-$$.jpeg
