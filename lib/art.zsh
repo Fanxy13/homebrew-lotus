@@ -9,10 +9,13 @@
 #          pixels per character (▄), 24-bit color or the nearest of 256. It takes the logo's place
 #          and as much room as the logo has (the whole height of the info). macOS gives the cover
 #          to fastfetch's MediaRemote helper, run by Apple's perl as fastfetch does it itself (since
-#          macOS 15.4 other programs may not ask MediaRemote); sips and lib/cover.pl turn it into
-#          characters. Cached per song and size in ~/.cache/lotus/covers.
+#          macOS 15.4 other programs may not ask MediaRemote) – or, from fastfetch 2.70 on, which has
+#          no helper, to fastfetch itself: its "media-cover" logo brings it (lib/platform/macos.zsh).
+#          sips and lib/cover.pl turn it into characters. Cached per song and size in
+#          ~/.cache/lotus/covers.
 #   Live   while the start screen is on screen, the live loop in init.zsh swaps cover and logo in
-#          place when a song starts, changes or stops (lotus_art_live).
+#          place when a song starts, changes or stops (lotus_art_live) – and waits for a cover that
+#          macOS gives late (a player that loads it from the internet first).
 
 # Own colors of the built-in logos:  fade <colors…> (top to bottom) · stripes <first row> <colors…>
 # (rows above the first row take the first color) · box <front> <back> (the whole rectangle)
@@ -29,7 +32,9 @@ typeset -gA LOTUS_LOGO_OWN=(
 typeset -ga LOTUS_QUADS=(' ' ▘ ▝ ▀ ▖ ▌ ▞ ▛ ▗ ▚ ▐ ▜ ▄ ▙ ▟ █)
 
 # The art's room on screen, for live swaps (set by lotus_art_pick); they are drawn to LOTUS_ART_TTY
-typeset -gi LOTUS_ART_W=0 LOTUS_ART_H=0 LOTUS_ART_INFO=22 LOTUS_ART_LW=0 LOTUS_ART_LH=0 _lotus_art_tries=0
+typeset -gi LOTUS_ART_W=0 LOTUS_ART_H=0 LOTUS_ART_INFO=22 LOTUS_ART_LW=0 LOTUS_ART_LH=0
+# a song plays whose cover is not there yet: since when it is asked for (0: no cover to wait for), and for how long
+typeset -gi _lotus_art_since=0 LOTUS_ART_WAIT=30
 typeset -g LOTUS_ART_LOGO= LOTUS_ART_SHOWN= LOTUS_ART_KEY= LOTUS_ART_TTY=/dev/tty
 
 # ── Logo ──────────────────────────────────────────────────────
@@ -233,7 +238,7 @@ lotus_art_pick() {
   (( block = lh + ltop > n ? lh + ltop : n ))
   LOTUS_ART_LOGO=$logo LOTUS_ART_LW=$lw LOTUS_ART_LH=$lh LOTUS_ART_INFO=$n LOTUS_ART_H=$block
 
-  _lotus_art_tries=0
+  _lotus_art_since=0
   if (( LOTUS_NP_ON && LOTUS_COVER )); then
     # the info needs about 56 columns – the cover never cuts it off
     (( cw = cols - 64, ch = block, cw > 2 * ch && (cw = 2 * ch) ))
@@ -245,7 +250,7 @@ lotus_art_pick() {
         --logo-padding-top $top --logo-padding-left 2 --logo-padding-right $(( 6 + LOTUS_ART_W - w )))
       return
     fi
-    (( cw >= 24 )) && _lotus_art_tries=1    # a song may play whose cover macOS has not yet
+    (( cw >= 24 )) && _lotus_art_since=$EPOCHSECONDS   # a song may play whose cover macOS has not yet
   fi
   LOTUS_ART_W=$lw LOTUS_ART_SHOWN=$logo
   if (( lw )); then
@@ -256,16 +261,21 @@ lotus_art_pick() {
   fi
 }
 
-# Live swap (from the live loop): lotus_art_live <now playing line 1> <line 2>
+# Live swap (from the live loop, at every update): lotus_art_live <now playing line 1> <line 2>
 # A song starts, changes or stops → its cover or the logo again, drawn into the art's room.
-# Right after a song changes macOS may not have its cover yet: asked again up to 3 times.
+# Right after a song changes macOS may not have its cover yet – a player that loads it from the
+# internet gives it seconds later: asked again at every update for LOTUS_ART_WAIT seconds.
 lotus_art_live() {
   local key=
   [[ $2 == *▶* ]] && key=$1
   if [[ $key != $LOTUS_ART_KEY ]]; then
-    LOTUS_ART_KEY=$key _lotus_art_tries=0
-  elif [[ -z $key || $LOTUS_ART_SHOWN == $LOTUS_CACHE/covers/* ]] || (( _lotus_art_tries == 0 || _lotus_art_tries >= 3 )); then
-    return 0     # the same song – its cover is shown, or it was asked for often enough
+    LOTUS_ART_KEY=$key _lotus_art_since=0
+    [[ -n $key ]] && _lotus_art_since=$EPOCHSECONDS
+  elif [[ -z $key || $LOTUS_ART_SHOWN == $LOTUS_CACHE/covers/* ]] || (( ! _lotus_art_since )); then
+    return 0     # the same song, and its cover is shown – or there is none to wait for
+  elif (( EPOCHSECONDS - _lotus_art_since > LOTUS_ART_WAIT )); then
+    _lotus_art_since=0     # asked long enough: this song has no cover
+    return 0
   fi
   (( LOTUS_ART_W > 0 && LOTUS_NP_ROW > 0 )) || return 0
   local art=$LOTUS_ART_LOGO
@@ -273,7 +283,6 @@ lotus_art_live() {
   (( top = h >= LOTUS_ART_INFO - 2 ? 2 : (LOTUS_ART_INFO - h) / 2 ))
   local -i cw=$(( LOTUS_ART_W < 2 * LOTUS_ART_H ? LOTUS_ART_W : 2 * LOTUS_ART_H ))
   if [[ -n $key ]] && (( LOTUS_COVER && cw >= 24 )); then
-    (( _lotus_art_tries++ ))
     if lotus_cover $cw $LOTUS_ART_H; then
       art=$REPLY w=$reply[1] h=$reply[2]
       (( top = (LOTUS_ART_H - h) / 2 ))
