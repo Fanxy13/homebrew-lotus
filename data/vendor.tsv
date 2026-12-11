@@ -33,3 +33,5 @@ lotus-ai	3.6.0	linux-x86_64	https://github.com/Fanxy13/homebrew-lotus/releases/d
 lotus-ai	3.6.0	linux-arm64	https://github.com/Fanxy13/homebrew-lotus/releases/download/v3.6.0/lotus-ai-linux-arm64.gz	b73e404033add831de2980ebe33f5e4bcecdcb620139e154e44680b11873b8bb
 lotus-ai	3.6.1	linux-x86_64	https://github.com/Fanxy13/homebrew-lotus/releases/download/v3.6.1/lotus-ai-linux-x86_64.gz	172d516fc4dd9a211d6684a966678f27cd0025527afcd3941d9976a42e6688d0
 lotus-ai	3.6.1	linux-arm64	https://github.com/Fanxy13/homebrew-lotus/releases/download/v3.6.1/lotus-ai-linux-arm64.gz	51664389039fe4b14362cde59e2a715a73aeabab07c18dfc334f5532ad3c3508
+lotus-ai	3.7.0	linux-x86_64	https://github.com/Fanxy13/homebrew-lotus/releases/download/v3.7.0/lotus-ai-linux-x86_64.gz	0a011182939133a342c620558061fef438c1d1bbae0df141b13315524e822d97
+lotus-ai	3.7.0	linux-arm64	https://github.com/Fanxy13/homebrew-lotus/releases/download/v3.7.0/lotus-ai-linux-arm64.gz	a5db3b2fbb9243b015851a29e4278ce5e3a4058033dd3392569ed5ec2bf65959
