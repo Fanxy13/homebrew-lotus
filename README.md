@@ -173,6 +173,11 @@ Everything from 2.0 and 2.1 stays, and your settings carry over (also from 2.2 t
 | | `/qr <text> --fg navy --bg cream --style rounded` | Colors and style for one code – `--level L`…`H`, `--margin`, `--size`, `--copy` |
 | | `/qr wifi`, `/qr wifi "Home" <password>` | A code that joins your Wi-Fi – guests point the camera at it |
 | | `/qr settings` | Colors, style, error correction, picture size, format, folder (macOS) |
+| Passwords | `/password` | Asks: a random password, or one from a sentence you can remember – made on this computer, nothing leaves it |
+| | `/password random`, `/password random 24` | A random one – `c` copies it (the clipboard is emptied again after a minute), `n` a new one, `←` `→` its length |
+| | `/password random --no-symbols --no-similar` | Which characters: `--no-upper`, `--no-lower`, `--no-digits`, `--only digits`, `--symbols '!?#'`, without look-alikes – `-n 5` five at once, `--copy`, `--plain` |
+| | `/password fls`, `/password fls -r` | First letter sentence: type a sentence, the password grows with every key · number words as digits (three → 3) |
+| | `/password settings` | Length, kinds of characters, look-alikes, when the clipboard is emptied |
 | Pets | `/pets` | Your pets: adopt up to 3, talk, feed, rename, personality, settings |
 | | `mochi`, `mochi how was your day?` | Type a pet's name to talk to it – alone for a chat, or with a message |
 | | `/feed mochi` | Feed a pet |
@@ -202,6 +207,7 @@ lotus shortcut add tube "https://www.youtube.com/results?search_query={q}"
 /yt convert https://example.com/video   # then pick MP3 or MP4 – all of it or one chapter
 /bg remove ~/Pictures/portrait.jpg   # → ~/Pictures/Lotus/Background Removed/portrait_no_bg.png
 /qr https://example.com --png  # → ~/Pictures/Lotus/QR codes/QR example.com.png
+/password random 24 --copy     # a random password, in the clipboard for a minute
 ```
 
 ## The AI in your browser
@@ -539,6 +545,35 @@ masks scored), `lib/qr/draw.py` draws it for the terminal and as PNG and SVG, an
 itself – Python 3 alone, nothing to install. Nothing leaves your computer. QR codes are for macOS; on Linux they work the
 same way (tested there), Windows says that `/qr` is for macOS only.
 
+## Passwords
+
+`/password` makes passwords on your computer – no website sees them:
+
+```bash
+/password                                   # asks: random, or from a sentence
+/password random                            # c copies it, n a new one, ← → shorter or longer, ⏎ done
+/password random 32 --no-similar --copy     # 32 characters without 0 O o 1 l I |, into the clipboard
+/password random --only digits -l 6         # a PIN
+/password random --symbols '!?#' -n 5       # five, with only these special characters
+/password fls                               # first letter sentence: type, the password grows with every key
+/password fls -r                            # the same, with number words as digits (three → 3) and "and" as &
+/password random --plain                    # just the password, for scripts (also when the output goes to a pipe)
+```
+
+- **Random**: letters, digits and special characters (`!#$%&()*+,-./:;<=>?@[]^_{|}~` – no quotes, no backslash, nothing
+  a shell would trip over), 20 characters by default (4 to 256). Every kind you chose is in it at least once. The
+  characters come from the system's random generator (`/dev/urandom`), without the bias of a plain modulo. The screen
+  shows the bits – how many passwords of this kind there are – and a meter from weak to very strong.
+- **First letter sentence** (`fls`): "Mein Hund heisst Bello und ist 7 Jahre alt!" becomes `MHhBui7Ja!` – the first letter
+  of every word, numbers and punctuation as they stand, live while you type. Tab turns number words into digits
+  (German, English, French, Spanish) and "and" into `&`. Below it: which kinds it has, and a tip for a better one. A
+  sentence given on the command line stays in the shell's history – typed into the screen, it does not.
+- **The clipboard**: `c` or `--copy` copies the password, and Lotus empties the clipboard again after a minute – unless
+  you copied something else since. The time, the length and the characters are in `/settings` → *Passwords*.
+
+Nothing is written down: not the passwords, not the sentence – the log only has the command. For macOS and Linux
+(`pbcopy` on a Mac, `wl-copy`, `xclip` or `xsel` on Linux); Windows says that it is not there yet.
+
 ## Remove BG
 
 ```bash
@@ -629,6 +664,7 @@ torchvision, which Remove BG needs, have no build for it on PyPI yet (PyTorch ha
 - AI web chat: open its menu, start it with the terminal, allow other devices (with the key)
 - Remove BG: model, backend, output folder, manual refinement, preview, model cache
 - QR codes: color of the dots and of the ground (with a swatch – Enter takes any `#rrggbb`), style, error correction, margin, format and size of pictures, folder, what happens after saving, size in the terminal, a sample code
+- Passwords: length, which characters (small and capital letters, digits, special characters), without look-alikes, number words in a sentence, when the clipboard is emptied
 - Pets: your pets, the pet on the start screen, `/help` with a pet, reactions, what pets think with (Apple Intelligence, the AI of `/ai`, nothing)
 - Diagnostics: log level (off, errors and warnings, normal, detailed, everything), how long logs are kept, startup details
 - Shortcuts, setup again, reset, **uninstall**
@@ -693,6 +729,7 @@ is written as `~`. Normal level writes errors, warnings and important events; `d
 | `lib/settings.zsh`, `lib/lang/` | Settings menu and translations (`<group>.<lang>.zsh` load with their screen) |
 | `data/` | Commands, features, Remove BG models, themes, app catalog, iOS tools, project links |
 | `lib/qr/` | `/qr`: the QR encoder (`qrcode.py`), the terminal, PNG and SVG (`draw.py`), the JPEG writer (`jpeg.py`) – Python 3 alone; `lib/cmd/qr.zsh` is the command |
+| `lib/cmd/password.zsh` | `/password`: random passwords and first letter sentences; the number words in `data/password-words.tsv` |
 | `lib/ios/` | `/ipa`: the converter (`mac.zsh`), the Mach-O patcher (`macho.pl`) and the support library for converted apps (`keychain.c`, `groups.m`) |
 | `logos/` | Built-in logos (`scripts/make-logos.py` derives them from the classic lotus, `scripts/make-logo-art.py` draws the Apple and the flag of Earth) |
 | `docs/` | Website, deployed with `data/` and `logos/` by `.github/workflows/pages.yml` |

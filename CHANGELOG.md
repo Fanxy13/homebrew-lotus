@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.8.0 – Passwords
+
+`/password` makes passwords on your computer instead of on a website: random ones, with options for the length and the characters, and first letter sentences – the password grows while you type the sentence. For macOS and Linux.
+
+- **`/password random`** shows a random password with its strength: `c` copies it, `n` (or space) draws a new one, `←` `→` make it shorter or longer, Enter is done. `/password random 32` is that long (4 to 256, 20 by default); `-n 5` makes five at once.
+- **Which characters**: `--no-upper`, `--no-lower`, `--no-digits`, `--no-symbols`, `--only digits` (or `lower`, `upper`, `letters`, `symbols`, also several), `--symbols '!?#'` – these special characters and no others –, `--no-similar` without look-alikes (`0 O o 1 l I |`). The special characters are `!#$%&()*+,-./:;<=>?@[]^_{|}~`: no quotes, no backslash, no backtick. Every kind that was chosen is in the password at least once. `--copy` copies it, `--plain` prints just the password (also when the output goes to a pipe), for scripts.
+- **`/password fls`**, first letter sentence: the first letter of every word, numbers and punctuation as they stand – "Mein Hund heisst Bello und ist 7 Jahre alt!" is `MHhBui7Ja!`. It is worked out with every key you press; below it the strength, which kinds it has (a–z, A–Z, 0–9, !#$) and a tip for a better one. Tab (or `-r`) turns number words into digits – German, English, French and Spanish, from two to twelve (`data/password-words.tsv`), not "one", which is also a word – and "and" into `&`. Backspace, ctrl-w (a word) and ctrl-u (all) correct it, Esc leaves without a password. A sentence given on the command line works too, and Lotus notes that it stays in the shell's history.
+- **The strength in bits**: how many passwords of this kind there are, counted exactly – a password must have every chosen kind, so there are fewer than (characters)^(length) – shown with a meter from very weak to very strong. For a sentence the meter goes by length and kinds.
+- **The clipboard is emptied again** after a minute – but only if it still holds the password: what you copied since stays. A small program of its own does it; it gets the password through a pipe (no command line that `ps` shows), holds nothing of the terminal and keeps going when the window closes.
+- **Random from the system**: `/dev/urandom`, without the bias of a plain modulo (draws above the last whole multiple are drawn again).
+- `/settings` → *Passwords*: the length, which kinds of characters, without look-alikes, number words in sentences, when the clipboard is emptied (never, 30 s, 1 min, 2 min). `/password settings` opens it there. Nothing is written down: the log has the command, never the password or the sentence.
+- Windows: `lotus password` says that passwords are for macOS and Linux for now.
+- Tests: `tests/test-password.zsh` (112 checks) – 26,000 draws spread evenly over 26 characters, every kind in each of 300 passwords of 4 characters, look-alikes and own special characters, the bits against Python's exact big integers, the ratings; first letter sentences (numbers, punctuation, hyphens and apostrophes, number words in four languages, the tips); every option and its errors, the settings, the clipboard emptied after the time and left alone when something else was copied; in a real terminal on Linux (a pseudo terminal, `xclip` played by a file): the sentence typed and corrected, tab, ctrl-w, copying, the length changed with the arrows, the choice of `/password`, Esc; no password in the log; every text in every language.
+- Run for real on Linux in a terminal drawn to a picture: the choice, a random password changed with every key, five at once, the sentence typed letter by letter, `/password help` in French, `/password settings`. Not run on a Mac yet: `pbcopy` and `pbpaste` are the Mac's own parts.
+
 ## 3.7.0 – QR codes
 
 `/qr` makes a QR code from a text or a link – in the terminal, or as a JPG, PNG or SVG – and `/settings` → *QR codes* sets its colors and everything else. For macOS.

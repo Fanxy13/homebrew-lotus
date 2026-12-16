@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/lotus.css?v=3.7.0">
-  <link rel="stylesheet" href="css/pages.css?v=3.7.0">
-  <script src="js/lotus.js?v=3.7.0"></script>
+  <link rel="stylesheet" href="css/lotus.css?v=3.8.0">
+  <link rel="stylesheet" href="css/pages.css?v=3.8.0">
+  <script src="js/lotus.js?v=3.8.0"></script>
 </head>
 <body>
   <lotus-nav></lotus-nav>
@@ -23,7 +23,7 @@
 
     <nav class="toc card">
       <a href="#install">Install</a><a href="#setup">First start</a><a href="#use">Using Lotus</a><a href="#settings">Settings</a>
-      <a href="#features">Features</a><a href="#config">Configuration file</a><a href="#ai">AI providers</a><a href="#bg">Remove BG</a><a href="#editor">Image editor</a><a href="#img">Image converter</a><a href="#icons">Folder icons</a><a href="#qr">QR codes</a><a href="#live">Live Server</a><a href="#meshchat">MeshChat</a><a href="#pets">Pets</a><a href="#clock">Clock</a><a href="#log">Log</a><a href="#update">Update and uninstall</a>
+      <a href="#features">Features</a><a href="#config">Configuration file</a><a href="#ai">AI providers</a><a href="#bg">Remove BG</a><a href="#editor">Image editor</a><a href="#img">Image converter</a><a href="#icons">Folder icons</a><a href="#qr">QR codes</a><a href="#password">Passwords</a><a href="#live">Live Server</a><a href="#meshchat">MeshChat</a><a href="#pets">Pets</a><a href="#clock">Clock</a><a href="#log">Log</a><a href="#update">Update and uninstall</a>
       <a href="#privacy">Privacy and security</a><a href="#trouble">Troubleshooting</a><a href="#changelog">Changelog</a>
     </nav>
 
@@ -100,6 +100,7 @@
         <tr><td>AI</td><td>Provider (automatic, Claude, Apple Intelligence, Ollama, OpenAI-compatible), how hard it thinks, model, API URL, API keys in the Keychain</td></tr>
         <tr><td>Remove BG</td><td>Model (Auto, BiRefNet, BiRefNet Lite, InSPyReNet), backend (Auto, MPS, CPU), output folder, manual refinement (offer, always, never), preview after processing, model cache</td></tr>
         <tr><td>QR codes</td><td>Color of the dots and of the ground (with a swatch – 18 named colors, your theme's color, transparent, or any <code>#rrggbb</code> with Enter), style (square, rounded, dots), error correction (L, M, Q, H), margin, pictures as JPG, PNG or SVG and their size, folder, after saving (open it, show it in Finder, copy it, nothing), size in the terminal, a sample code</td></tr>
+        <tr><td>Passwords</td><td>Length (12 to 64), which characters (small and capital letters, digits, special characters), without look-alikes (0 O 1 l I), number words as digits in a sentence, when the clipboard is emptied (never, 30 s, 1 min, 2 min)</td></tr>
         <tr><td>Pets</td><td>Your pets (adopt, talk, feed, rename, personality), the pet on the start screen, <code>/help</code> with a pet, reactions to typos and finished work, what pets think with (Apple Intelligence, the AI of <code>/ai</code>, nothing)</td></tr>
         <tr><td>Diagnostics</td><td>Log level (off, errors and warnings, normal, detailed, everything), keep logs for 1–90 days, startup details, open the log</td></tr>
         <tr><td>Lotus</td><td>Manage shortcuts, run the setup again, uninstall</td></tr>
@@ -409,6 +410,22 @@ typeset -gA LOTUS_SHORTCUTS=(<span class="t-acc">'tube' 'url|https://youtube.com
       </table>
     </div>
     <p class="muted">Pictures are JPG, PNG or SVG, 1024 pixels by default; PNG and SVG can have a transparent ground. Two colors that are too alike get a warning – phones may not read them. A code holds up to 2,953 bytes of text (4,296 letters and digits, 7,089 digits) at error correction L; Lotus takes more error correction when it costs no size. Everything happens on your computer, with Python 3 alone. For macOS; on Windows <code>/qr</code> says that it is for macOS only.</p>
+
+    <h2 class="section" id="password">Passwords</h2>
+    <p><code>/password</code> makes passwords on your computer – no website sees them. A random one, with the length and the characters you want, or a first letter sentence: type a sentence you can remember, and the password – the first letter of every word, numbers and punctuation as they stand – grows with every key.</p>
+    <div class="table-wrap">
+      <table class="docs">
+        <tr><th>Command or key</th><th>What it does</th></tr>
+        <tr><td><code>/password</code></td><td>Asks: random, or from a sentence</td></tr>
+        <tr><td><code>/password random</code> · <code>/password random 32</code></td><td>A random password with its strength · <kbd>c</kbd> copy · <kbd>n</kbd> a new one · <kbd>←</kbd> <kbd>→</kbd> shorter or longer · <kbd>Enter</kbd> done</td></tr>
+        <tr><td><code>--no-upper</code> · <code>--no-lower</code> · <code>--no-digits</code> · <code>--no-symbols</code></td><td>Leave out a kind of characters – or <code>--only digits</code> (<code>lower</code>, <code>upper</code>, <code>letters</code>, <code>symbols</code>, also several)</td></tr>
+        <tr><td><code>--symbols '!?#'</code> · <code>--no-similar</code></td><td>These special characters and no others · without look-alikes (0 O o 1 l I |)</td></tr>
+        <tr><td><code>-n 5</code> · <code>--copy</code> · <code>--plain</code></td><td>Five at once · into the clipboard · just the password, for scripts</td></tr>
+        <tr><td><code>/password fls</code></td><td>First letter sentence: “Mein Hund heisst Bello und ist 7 Jahre alt!” is <code>MHhBui7Ja!</code> – live while you type, with its strength and a tip. <kbd>Tab</kbd> turns number words into digits (three → 3) and “and” into &amp;; <code>-r</code> does it from the start.</td></tr>
+        <tr><td><code>/password settings</code></td><td>The password part of <code>/settings</code></td></tr>
+      </table>
+    </div>
+    <p class="muted">The characters come from the system's random generator (<code>/dev/urandom</code>), every kind you chose at least once; the special characters leave out quotes, the backslash and the backtick. A copied password leaves the clipboard again after a minute – unless you copied something else since. Nothing is written down, not even in the log. For macOS and Linux; on Windows <code>/password</code> says that it is not there yet.</p>
 
     <h2 class="section" id="clock">Clock and keep awake</h2>
     <p><code>/clock</code> opens a full-screen clock in the colors of your theme. Six designs: minimal, big digits, a retro seven-segment display with faintly lit unused segments, Matrix rain that forms the digits, a round analog face drawn with braille dots, and a world clock with a day-and-night bar for every city. It uses your Mac's own clock and starts no background process.</p>

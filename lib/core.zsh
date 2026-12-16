@@ -1,6 +1,6 @@
 # lotus – core functions. Loaded by init.zsh (shell) and bin/lotus (command).
 
-typeset -g LOTUS_VERSION=3.7.0
+typeset -g LOTUS_VERSION=3.8.0
 typeset -g LOTUS_ROOT=${${(%):-%x}:A:h:h}
 typeset -g LOTUS_CONF=${XDG_CONFIG_HOME:-$HOME/.config}/lotus
 typeset -g LOTUS_CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/lotus
@@ -32,6 +32,7 @@ typeset -ga LOTUS_KEYS=(
   LOTUS_LOG_LEVEL LOTUS_LOG_RETENTION LOTUS_LOG_STARTUP
   LOTUS_PET_START LOTUS_PET_HELP LOTUS_PET_REACT LOTUS_PET_BRAIN
   LOTUS_QR_FG LOTUS_QR_BG LOTUS_QR_STYLE LOTUS_QR_LEVEL LOTUS_QR_MARGIN LOTUS_QR_FORMAT LOTUS_QR_SIZE LOTUS_QR_OUTPUT LOTUS_QR_AFTER LOTUS_QR_TERM
+  LOTUS_PW_LENGTH LOTUS_PW_LOWER LOTUS_PW_UPPER LOTUS_PW_DIGITS LOTUS_PW_SYMBOLS LOTUS_PW_AVOID LOTUS_PW_REPLACE LOTUS_PW_CLEAR
   LOTUS_SHELLS
   LOTUS_CONFIGURED LOTUS_CONFIG_VERSION
 )
@@ -66,6 +67,10 @@ lotus_defaults() {
   typeset -g LOTUS_QR_FG=black LOTUS_QR_BG=white LOTUS_QR_STYLE=square LOTUS_QR_LEVEL=M LOTUS_QR_MARGIN=4 LOTUS_QR_FORMAT=jpg LOTUS_QR_SIZE=1024
   typeset -g LOTUS_QR_OUTPUT='~/Pictures/Lotus/QR codes'
   typeset -g LOTUS_QR_AFTER=open LOTUS_QR_TERM=auto
+  # passwords (/password): a random one this long, of these kinds (1/0 each), look-alikes left out (1/0); from a sentence,
+  # number words become digits (1/0); a copied one leaves the clipboard after this many seconds (0: it stays)
+  typeset -g LOTUS_PW_LENGTH=20 LOTUS_PW_LOWER=1 LOTUS_PW_UPPER=1 LOTUS_PW_DIGITS=1 LOTUS_PW_SYMBOLS=1 LOTUS_PW_AVOID=0
+  typeset -g LOTUS_PW_REPLACE=0 LOTUS_PW_CLEAR=60
   # which shells show Lotus: zsh, bash or both (empty: the one you log in with)
   typeset -g LOTUS_SHELLS=
   typeset -g LOTUS_CONFIGURED=0 LOTUS_CONFIG_VERSION=0

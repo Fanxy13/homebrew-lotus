@@ -60,6 +60,7 @@ PowerShell 7 implementation · *platform layer* = a `lotus_os_*` function with o
 | `/html` (page or folder to Word, PDF, text) | Python `lotusdoc` (pure Python, bundled) | zsh + Python | PS7 + Python | `lib/html/*` | planned / planned |
 | Keep awake `/caffeine` | `caffeinate -d -i -m` | `systemd-inhibit --what=idle:sleep --why=Lotus sleep N`, `caffeine` or `gnome-session-inhibit` as fallbacks | a hidden PS7 process that holds `SetThreadExecutionState(ES_CONTINUOUS \| ES_SYSTEM_REQUIRED \| ES_DISPLAY_REQUIRED)`; `powercfg` untouched | state file `caffeine` (pid, start, end) | planned / planned |
 | System notifications | `osascript display notification` (used by the AI web chat) | `notify-send` (libnotify), `gdbus` call as fallback | PowerShell toast through `Windows.UI.Notifications` (Windows PowerShell 5.1 helper) or `BurntToast` when installed | message text | planned / planned |
+| Passwords (`/password`) | zsh alone (`lib/cmd/password.zsh`): `/dev/urandom` read with `od`, rejection sampling; `pbcopy` copies, `pbpaste` checks before the clipboard is emptied | the same zsh; `wl-copy` / `xclip` / `xsel` (`clip.exe` in WSL) through `lotus_os_clip_copy` | not built – `lotus password` says that it is for macOS and Linux for now | the command, the settings, the texts, `data/password-words.tsv` | built on the Mac, tested on Linux / no |
 
 ## 4. AI
 

@@ -1,6 +1,6 @@
 # lotus – settings menu (lotus settings or /settings)
 # Returns 10 when lotus was uninstalled, so the shell can unload it.
-#   lotus_settings_ui [qr]     with a section: the menu opens at it (/qr settings)
+#   lotus_settings_ui [qr|password]   with a section: the menu opens at it (/qr settings, /password settings)
 
 lotus_settings_ui() {
   emulate -L zsh
@@ -60,6 +60,7 @@ lotus_settings_ui() {
       "choice|LOTUS_CLOCK_SECONDS|${LOTUS_L[clk_secs]:-Seconds}|1=$LOTUS_L[on];0=$LOTUS_L[off]"
       "text|LOTUS_CLOCK_ZONES|${LOTUS_L[clk_zones]:-World clock: time zones}|")
     _ls_qr_items
+    _ls_pw_items
     _on visualizer && items+=("choice|LOTUS_VISUAL_MODE|$LOTUS_L[visual_mode]|bars=Bars;wave=Wave;spectrum=Spectrum;particles=Particles;minimal=Minimal;circular=Circular;retro=Retro terminal;matrix=Matrix")
     if _on weather || _on web; then
       items+=("head||$LOTUS_L[head_weather]|")
@@ -153,6 +154,21 @@ lotus_settings_ui() {
       "choice|LOTUS_QR_AFTER|$LOTUS_L[qr_after]|open=$LOTUS_L[qr_af_open];reveal=$LOTUS_L[qr_af_reveal];copy=$LOTUS_L[qr_af_copy];none=$LOTUS_L[qr_af_none]"
       "choice|LOTUS_QR_TERM|$LOTUS_L[qr_term]|auto=$LOTUS_L[qr_tm_auto];small=$LOTUS_L[qr_tm_small];large=$LOTUS_L[qr_tm_large]"
       "action|qrpreview|$LOTUS_L[qr_preview]|")
+  }
+
+  # Passwords (/password): the defaults of a random one, the sentence's number words, the clipboard
+  _ls_pw_items() {
+    lotus_lang_group password
+    items+=(
+      "head||$LOTUS_L[head_pw]|"
+      "choice|LOTUS_PW_LENGTH|$LOTUS_L[pw_s_length]|12=12;16=16;20=20;24=24;32=32;64=64"
+      "bool|LOTUS_PW_LOWER|$LOTUS_L[pw_s_lower]|"
+      "bool|LOTUS_PW_UPPER|$LOTUS_L[pw_s_upper]|"
+      "bool|LOTUS_PW_DIGITS|$LOTUS_L[pw_s_digits]|"
+      "bool|LOTUS_PW_SYMBOLS|$LOTUS_L[pw_s_symbols]|"
+      "bool|LOTUS_PW_AVOID|$LOTUS_L[pw_s_avoid]|"
+      "bool|LOTUS_PW_REPLACE|$LOTUS_L[pw_s_replace]|"
+      "choice|LOTUS_PW_CLEAR|$LOTUS_L[pw_s_clear]|0=$LOTUS_L[pw_s_never];30=${LOTUS_L[pw_s_after]//\%s/30 s};60=${LOTUS_L[pw_s_after]//\%s/1 min};120=${LOTUS_L[pw_s_after]//\%s/2 min}")
   }
 
   # A swatch of a color: ██ in it (a transparent ground as a checkerboard ▚) → REPLY
@@ -341,7 +357,8 @@ lotus_settings_ui() {
       lotus_save
       _lotus_log_max=-1
       lotus_lang
-      lotus_lang_group qr          # the texts of the QR rows (lotus_lang starts the groups again)
+      lotus_lang_group qr          # the texts of the QR and password rows (lotus_lang starts the groups again)
+      lotus_lang_group password
       lotus_colors
       [[ $k == (LOTUS_LANG|LOTUS_LOGO_THEME|LOTUS_THEME) ]] && _ls_items
     fi
@@ -358,6 +375,7 @@ lotus_settings_ui() {
 
   _ls_items
   [[ $start == qr ]] && _ls_reselect "color|LOTUS_QR_FG"
+  [[ $start == password ]] && _ls_reselect "choice|LOTUS_PW_LENGTH"
   print -n $'\e[?1049h\e[?25l\e[2J'
   trap 'print -n "\e[?1049l\e[?25h"' EXIT
   trap 'return 130' INT
@@ -388,7 +406,7 @@ lotus_settings_ui() {
     esac
   done
 
-  unfunction _ls_items _ls_qr_items _ls_swatch _ls_field _ls_move _ls_draw _ls_ask _ls_run _ls_change _ls_preview _ls_reselect _on
+  unfunction _ls_items _ls_qr_items _ls_pw_items _ls_swatch _ls_field _ls_move _ls_draw _ls_ask _ls_run _ls_change _ls_preview _ls_reselect _on
   if (( rc == 10 )); then
     print -n $'\e[?1049l\e[?25h'
     source $LOTUS_ROOT/lib/cmd/system.zsh

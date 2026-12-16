@@ -91,6 +91,12 @@ QR codes	-	qr	/qr <text> --jpg	Saved as a picture in your QR folder and opened �
 QR codes	-	qr	/qr <text> --fg navy --style rounded	Colors and style for one code: --fg, --bg (a name, #rrggbb or transparent), --style square, rounded or dots, --level L to H, --margin, --size	/qr hello --fg "#1d4ed8" --bg cream	0
 QR codes	-	qr wifi	/qr wifi [name] [password]	A code that joins your Wi-Fi: guests point the camera at it – no typing	/qr wifi	0
 QR codes	-	qr settings	/qr settings	Colors, style, error correction, size, format, folder and what happens after saving – the QR part of /settings	/qr settings	0
+Passwords	/password	password	/password	Asks: a random password, or one from a sentence you can remember – made on this computer, nothing leaves it	/password	0
+Passwords	-	password random	/password random [length]	A random password: c copies it (the clipboard is emptied again after a minute), n draws a new one, ←→ change its length	/password random 24	0
+Passwords	-	password random	/password random --no-symbols --no-similar	Which characters: --no-upper, --no-lower, --no-digits, --no-symbols, --only digits, --symbols '!?#', --no-similar (without 0 O 1 l I) – -n 5 makes five, --copy copies	/password random 16 --only letters	0
+Passwords	-	password fls	/password fls	First letter sentence: type a sentence – the password, the first letter of every word with numbers and punctuation as they stand, grows with every key	/password fls	0
+Passwords	-	password fls	/password fls -r	The same, with number words as digits (three → 3) and "and" as &	/password fls -r	0
+Passwords	-	password settings	/password settings	Length, kinds of characters, look-alikes and when the clipboard is emptied – the password part of /settings	/password settings	0
 Shortcuts	-	shortcuts	/lotus shortcuts	View and manage your own commands	/lotus shortcuts	0
 Shortcuts	-	shortcut add	lotus shortcut add <name> <target>	Add a shortcut to a link, app or folder	lotus shortcut add tube https://youtube.com	0
 Shortcuts	-	shortcut rm	lotus shortcut rm <name>	Delete a shortcut	lotus shortcut rm tube	0
