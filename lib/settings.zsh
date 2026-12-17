@@ -1,6 +1,6 @@
 # lotus – settings menu (lotus settings or /settings)
 # Returns 10 when lotus was uninstalled, so the shell can unload it.
-#   lotus_settings_ui [qr]     with a section: the menu opens at it (/qr settings)
+#   lotus_settings_ui [qr|radio]   with a section: the menu opens at it (/qr settings, /radio settings)
 
 lotus_settings_ui() {
   emulate -L zsh
@@ -60,6 +60,15 @@ lotus_settings_ui() {
       "choice|LOTUS_CLOCK_SECONDS|${LOTUS_L[clk_secs]:-Seconds}|1=$LOTUS_L[on];0=$LOTUS_L[off]"
       "text|LOTUS_CLOCK_ZONES|${LOTUS_L[clk_zones]:-World clock: time zones}|")
     _ls_qr_items
+    if _on radio && [[ $LOTUS_OS == macos ]]; then
+      lotus_lang_group radio
+      items+=(
+        "head||$LOTUS_L[head_radio]|"
+        "choice|LOTUS_RADIO_VOLUME|$LOTUS_L[rd_set_volume]|10=10 %;20=20 %;30=30 %;40=40 %;50=50 %;60=60 %;70=70 %;80=80 %;90=90 %;100=100 %"
+        "text|LOTUS_RADIO_COUNTRY|$LOTUS_L[rd_set_country]|"
+        "choice|LOTUS_RADIO_SLEEP|$LOTUS_L[rd_set_sleep]|15=15 min;30=30 min;45=45 min;60=60 min;90=90 min;120=120 min"
+        "action|radio|$LOTUS_L[rd_open]|")
+    fi
     _on visualizer && items+=("choice|LOTUS_VISUAL_MODE|$LOTUS_L[visual_mode]|bars=Bars;wave=Wave;spectrum=Spectrum;particles=Particles;minimal=Minimal;circular=Circular;retro=Retro terminal;matrix=Matrix")
     if _on weather || _on web; then
       items+=("head||$LOTUS_L[head_weather]|")
@@ -328,6 +337,7 @@ lotus_settings_ui() {
           log)       _ls_run log log ;;
           pets)      _ls_run pets pets ;;
           qrpreview) _ls_run qr qr preview ;;
+          radio)     _ls_run radio radio ;;
         esac
         return ;;
     esac
@@ -341,7 +351,8 @@ lotus_settings_ui() {
       lotus_save
       _lotus_log_max=-1
       lotus_lang
-      lotus_lang_group qr          # the texts of the QR rows (lotus_lang starts the groups again)
+      lotus_lang_group qr          # the texts of the QR and radio rows (lotus_lang starts the groups again)
+      [[ $LOTUS_OS == macos ]] && lotus_lang_group radio
       lotus_colors
       [[ $k == (LOTUS_LANG|LOTUS_LOGO_THEME|LOTUS_THEME) ]] && _ls_items
     fi
@@ -358,6 +369,7 @@ lotus_settings_ui() {
 
   _ls_items
   [[ $start == qr ]] && _ls_reselect "color|LOTUS_QR_FG"
+  [[ $start == radio ]] && _ls_reselect "choice|LOTUS_RADIO_VOLUME"
   print -n $'\e[?1049h\e[?25l\e[2J'
   trap 'print -n "\e[?1049l\e[?25h"' EXIT
   trap 'return 130' INT

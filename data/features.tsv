@@ -8,6 +8,7 @@ web	Web Search	web github browse google search open	Search the web and open link
 weather	Weather	weather	Weather with ASCII art and a 3-day forecast	-
 ai	AI Terminal	ai	Chat, write code, create and change files with Claude, Apple Intelligence or Ollama	-
 music	Music	audio	Control what is playing and show it on the start screen	-
+radio	Internet Radio	radio	Thousands of radio stations from all over the world, in the background – your own list, a sleep timer, the songs that played (macOS)	-
 visualizer	Visualizer	visual	Animated audio visualizer in 8 styles	-
 media	Video Downloads	yt	Save videos you may download as MP3 or MP4	yt-dlp and ffmpeg, when you use it
 ios	iOS Tools	ios ipa	AirCard, Nugget, Sideloadly and Dopamine with compatibility checks – and iPhone apps (IPAs) turned into Mac apps	Tools you choose

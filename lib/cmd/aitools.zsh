@@ -278,6 +278,88 @@ _ait_music_control() {
   return ${pipestatus[1]}
 }
 
+# Lotus' radio (lib/cmd/radio.zsh) – macOS only; what it says, without colors
+_ait_radio_ready() {
+  [[ $LOTUS_OS == macos ]] || { print -r -- "Lotus' radio is for macOS for now."; return 1 }
+  source $LOTUS_ROOT/lib/cmd/radio.zsh
+  lotus_lang_group radio
+}
+
+_ait_radio_find() {
+  local q=$1 line
+  local -a f
+  _ait_text_ok "$q" || { print -r -- "What should I look for? A station's name or a genre."; return 2 }
+  _ait_radio_ready || return 1
+  RADIO_QUIET=1
+  radio_bin >/dev/null 2>&1 || { print -r -- "The radio needs Apple's Command Line Tools: xcode-select --install"; return 1 }
+  radio_find name=$q limit=10 || { print -r -- "radio-browser.info does not answer – is this Mac online?"; return 1 }
+  (( ${#RADIO_LIST} )) || radio_find tag=$q limit=10
+  (( ${#RADIO_LIST} )) || { print -r -- "No station for \"$q\"."; return 1 }
+  radio_rank "$q"
+  for line in "${RADIO_LIST[@]}"; do
+    f=("${(@ps:\t:)line}")
+    radio_stream_text "$line"
+    print -r -- "- $f[1]${REPLY:+ ($REPLY)}${f[9]:+ – $f[9]}"
+  done
+}
+
+_ait_radio_play() {
+  local q=$1
+  _ait_text_ok "$q" || { print -r -- "Which station? A name, a genre or top."; return 2 }
+  _ait_radio_ready || return 1
+  {
+    if [[ ${(L)q} == (top|popular) ]]; then
+      radio_country
+      radio_top_list $REPLY && (( ${#RADIO_LIST} )) && radio_play "$RADIO_LIST[1]" || radio_offline
+    else
+      radio_play_words "$q"
+    fi
+  } 2>&1 | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g; s/^ *[▶✗›] *//; /^$/d'
+  return ${pipestatus[1]}
+}
+
+_ait_radio_control() {
+  local action=$1
+  [[ $action == (stop|pause|play|next|previous|louder|quieter) ]] || { print -r -- "Unknown action: $action"; return 2 }
+  _ait_radio_ready || return 1
+  {
+    case $action in
+      stop)     radio_stop ;;
+      pause)    radio_pause pause ;;
+      play)     radio_pause play ;;
+      next)     radio_step 1 ;;
+      previous) radio_step -1 ;;
+      louder)   radio_volume + ;;
+      quieter)  radio_volume - ;;
+    esac
+  } 2>&1 | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g; s/^ *[▶✗›!] *//; /^$/d'
+  return ${pipestatus[1]}
+}
+
+_ait_radio_now() {
+  _ait_radio_ready || return 1
+  if radio_state; then
+    radio_stream_text
+    print -r -- "${(C)RADIO_NOW[state]}: $RADIO_NOW[name]${REPLY:+ ($REPLY)}${RADIO_NOW[title]:+ – the song: $RADIO_NOW[title]}. Volume $RADIO_NOW[volume] %."
+    if [[ $RADIO_NOW[sleep] == <1-> ]] && (( RADIO_NOW[sleep] > EPOCHSECONDS )); then
+      strftime -s REPLY '%H:%M' $RADIO_NOW[sleep]
+      print -r -- "It stops by itself at $REPLY."
+    fi
+  else
+    print -r -- "Lotus' radio is not playing."
+  fi
+  local f=$RADIO_DIR/history.tsv
+  [[ -s $f ]] || return 0
+  local -a lines=("${(@f)$(tail -n 5 $f)}") v
+  print -r -- "The last songs:"
+  local line
+  for line in "${(@Oa)lines}"; do
+    v=("${(@ps:\t:)line}")
+    strftime -s REPLY '%H:%M' $v[1]
+    print -r -- "- $REPLY $v[3] (on $v[2])"
+  done
+}
+
 _ait_set_theme() {
   local t=$1
   [[ -n $t && -n ${LOTUS_THEMES[$t]} ]] || { print -r -- "There is no theme \"$t\". Themes: ${(j:, :)LOTUS_THEME_NAMES}"; return 2 }

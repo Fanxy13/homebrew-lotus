@@ -1,6 +1,6 @@
 # lotus – core functions. Loaded by init.zsh (shell) and bin/lotus (command).
 
-typeset -g LOTUS_VERSION=3.7.0
+typeset -g LOTUS_VERSION=3.8.0
 typeset -g LOTUS_ROOT=${${(%):-%x}:A:h:h}
 typeset -g LOTUS_CONF=${XDG_CONFIG_HOME:-$HOME/.config}/lotus
 typeset -g LOTUS_CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/lotus
@@ -32,6 +32,7 @@ typeset -ga LOTUS_KEYS=(
   LOTUS_LOG_LEVEL LOTUS_LOG_RETENTION LOTUS_LOG_STARTUP
   LOTUS_PET_START LOTUS_PET_HELP LOTUS_PET_REACT LOTUS_PET_BRAIN
   LOTUS_QR_FG LOTUS_QR_BG LOTUS_QR_STYLE LOTUS_QR_LEVEL LOTUS_QR_MARGIN LOTUS_QR_FORMAT LOTUS_QR_SIZE LOTUS_QR_OUTPUT LOTUS_QR_AFTER LOTUS_QR_TERM
+  LOTUS_RADIO_VOLUME LOTUS_RADIO_COUNTRY LOTUS_RADIO_SLEEP
   LOTUS_SHELLS
   LOTUS_CONFIGURED LOTUS_CONFIG_VERSION
 )
@@ -66,6 +67,9 @@ lotus_defaults() {
   typeset -g LOTUS_QR_FG=black LOTUS_QR_BG=white LOTUS_QR_STYLE=square LOTUS_QR_LEVEL=M LOTUS_QR_MARGIN=4 LOTUS_QR_FORMAT=jpg LOTUS_QR_SIZE=1024
   typeset -g LOTUS_QR_OUTPUT='~/Pictures/Lotus/QR codes'
   typeset -g LOTUS_QR_AFTER=open LOTUS_QR_TERM=auto
+  # internet radio (/radio): the volume in % (/radio vol sets it too), the country of "Popular" (a two-letter code;
+  # empty: the region of this Mac), the sleep timer of /radio sleep without minutes
+  typeset -g LOTUS_RADIO_VOLUME=60 LOTUS_RADIO_COUNTRY= LOTUS_RADIO_SLEEP=30
   # which shells show Lotus: zsh, bash or both (empty: the one you log in with)
   typeset -g LOTUS_SHELLS=
   typeset -g LOTUS_CONFIGURED=0 LOTUS_CONFIG_VERSION=0
@@ -249,8 +253,15 @@ lotus_can_swift() {
 
 # Builds a small Swift program once and keeps it in the cache; the name changes with the source.
 #   lotus_swift_build <name> <source files…>   → REPLY = program path (status 1 when it cannot be built)
+# A .plist among the files is put into the program as its Info.plist (macOS: the __TEXT,__info_plist section) – a
+# program without an app bundle gets its name and its App Transport Security keys from there (lib/radio).
 lotus_swift_build() {
-  local name=$1; shift
+  local name=$1 f; shift
+  local -a src=() link=()
+  for f in "$@"; do
+    if [[ $f == *.plist ]]; then [[ $LOTUS_OS == macos ]] && link=(-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker $f)
+    else src+=($f); fi
+  done
   local sum=$(cat "$@" | cksum)
   REPLY=$LOTUS_CACHE/bin/$name-${sum%% *}
   [[ -x $REPLY ]] && return 0
@@ -265,7 +276,7 @@ lotus_swift_build() {
   lotus_log INFO swift "Building $name"
   local -a swiftc=(swiftc)
   [[ $LOTUS_OS == macos ]] && swiftc=(xcrun swiftc)
-  if ! $swiftc -Onone -parse-as-library -swift-version 5 -o $bin.tmp "$@" >/dev/null 2>$LOTUS_CACHE/$name-build.log; then
+  if ! $swiftc -Onone -parse-as-library -swift-version 5 $link -o $bin.tmp $src >/dev/null 2>$LOTUS_CACHE/$name-build.log; then
     rm -f $bin.tmp
     lotus_log ERROR swift "$name: the Swift compiler failed, see ${LOTUS_CACHE}/$name-build.log"
     return 1

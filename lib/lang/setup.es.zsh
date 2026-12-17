@@ -34,6 +34,7 @@ LOTUS_L+=(
   featd_weather 'El tiempo en ASCII y pronóstico de 3 días'
   featd_ai 'Chatear, programar, crear y cambiar archivos'
   featd_music 'Controlar la música y verla en la pantalla de inicio'
+  featd_radio 'Miles de emisoras de todo el mundo, en segundo plano: tu lista, un temporizador, las canciones que sonaron (macOS)'
   featd_visualizer 'Visualizador de audio animado, 8 estilos'
   featd_media 'Guardar como MP3 o MP4 los vídeos que puedes descargar'
   featd_ios 'AirCard, Nugget, Sideloadly y Dopamine con comprobación de compatibilidad'

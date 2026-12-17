@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Put into lotus-radio by lotus_swift_build (__TEXT,__info_plist). Many radio stations still send over http://:
+     without these keys App Transport Security refuses them (-1022). No CFBundleIdentifier on purpose: with one,
+     Control Center and fastfetch name the player after it; without, after the signing identifier, which
+     lib/cmd/radio.zsh sets to "Lotus Radio". -->
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Lotus Radio</string>
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsArbitraryLoadsInMedia</key><true/>
+    <key>NSAllowsArbitraryLoads</key><true/>
+  </dict>
+</dict>
+</plist>
