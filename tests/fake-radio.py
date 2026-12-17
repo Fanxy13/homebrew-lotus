@@ -7,7 +7,7 @@
 #                           every second: "Test Artist - Test Song" – /slogan sends the station's own name instead (no song)
 #   /list.pls               a playlist with /stream in it
 #   anything else           404 – the station that never plays
-import json, os, sys, time
+import json, os, socketserver, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -93,7 +93,13 @@ class H(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
-server = ThreadingHTTPServer(("127.0.0.1", 0), H)
+class Server(ThreadingHTTPServer):
+    # HTTPServer looks up the name of 127.0.0.1 when it starts (socket.getfqdn); on a CI Mac that can take seconds
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = "127.0.0.1", self.server_address[1]
+
+server = Server(("127.0.0.1", 0), H)
 server.daemon_threads = True
 BASE = f"http://127.0.0.1:{server.server_port}"
 with open(sys.argv[2] + ".tmp", "w") as f:

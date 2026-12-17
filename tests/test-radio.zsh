@@ -35,14 +35,24 @@ if ! lotus_can_swift; then print -r -- "  · skipped: no Command Line Tools to b
 # --- the fake directory and stations ---
 local fake=$HOME/fake
 mkdir -p $fake $HOME/.config/lotus
-python3 -c 'import sys, wave
-w = wave.open(sys.argv[1], "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100); w.writeframes(b"\0\0" * 44100 * 6); w.close()' $fake/s.wav
+silence() {   # <file.wav> <seconds>
+  python3 -c 'import sys, wave
+w = wave.open(sys.argv[1], "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
+w.writeframes(b"\0\0" * int(44100 * float(sys.argv[2]))); w.close()' $1 $2
+}
+silence $fake/s.wav 6
 afconvert -f adts -d aac -b 64000 $fake/s.wav $fake/silence.aac
-python3 $LOTUS_ROOT/tests/fake-radio.py $fake $fake/port &
+check "a silent AAC stream for the stations" test -s $fake/silence.aac
+python3 $LOTUS_ROOT/tests/fake-radio.py $fake $fake/port 2>$fake/server.log &
 local -i fakepid=$!
 trap "kill $fakepid 2>/dev/null" EXIT    # also when the test stops halfway
 local -i i
-for (( i = 0; i < 50; i++ )); do [[ -s $fake/port ]] && break; sleep 0.1; done
+for (( i = 0; i < 300; i++ )); do [[ -s $fake/port ]] && break; kill -0 $fakepid 2>/dev/null || break; sleep 0.1; done
+check "the stand-in for radio-browser.info starts" test -s $fake/port
+if [[ ! -s $fake/port ]]; then
+  sed 's/^/      /' $fake/server.log
+  return 0
+fi
 local port=$(<$fake/port)
 export LOTUS_RADIO_API=http://127.0.0.1:$port
 # never a sound: volume 0 (and the stream is silence anyway)
@@ -86,8 +96,32 @@ check_has "top: the stations of the country of the settings" "$out" "Popular in"
 check_has "top: asked for CH" "$(<$fake/requests.log)" "countrycode=CH"
 out=$(lotus radio genre jazz)
 check_has "genre: by genre" "$out" "Other Station"
+out=$(zsh $LOTUS_ROOT/bin/lotus ai-tool radio_find test 2>&1)
+check_has "AI: radio_find" "$out" "- Test Station (CH · AAC · 64 kbit/s) – pop, test"
+out=$(lotus radio url ftp://example.com/x)
+check_has "url: only http and https" "$out" "not a stream link"
+out=$(lotus radio nothing like this)
+check_has "no station with that name" "$out" "No station called"
+the_end() {   # the directory gone: it says so (it stops the stand-in, so it is the last check)
+  kill $fakepid 2>/dev/null
+  out=$(lotus radio jazz music)
+  check_has "no directory: it says so" "$out" "radio-browser.info does not answer"
+  cleanup
+}
 
-# --- playing ---
+# --- playing needs the Mac's sound output: AVPlayer waits for it. A CI Mac may have none, and a sound system that hangs
+# makes every player wait (afplay too). Then the checks of playing are left out, and it says so ---
+silence $fake/blip.wav 0.3
+afplay -v 0 $fake/blip.wav >/dev/null 2>&1 &
+local -i ap=$! sound=0
+for (( i = 0; i < 50; i++ )); do kill -0 $ap 2>/dev/null || break; sleep 0.1; done
+if kill -0 $ap 2>/dev/null; then kill $ap 2>/dev/null; else wait $ap && sound=1; fi
+if (( ! sound )); then
+  print -r -- "  · skipped: playing – this Mac's sound output does not answer (afplay did not play 0.3 s of silence in 5 s)"
+  the_end
+  return 0
+fi
+
 out=$(lotus radio test station)
 check_has "/radio <name> plays the best match" "$out" "▶ Test Station"
 check_eq "it plays" "$(now state)" playing
@@ -162,8 +196,6 @@ else
 fi
 
 # --- the AI tools ---
-out=$(zsh $LOTUS_ROOT/bin/lotus ai-tool radio_find test 2>&1)
-check_has "AI: radio_find" "$out" "- Test Station (CH · AAC · 64 kbit/s) – pop, test"
 out=$(zsh $LOTUS_ROOT/bin/lotus ai-tool radio_now 2>&1)
 check_has "AI: radio_now" "$out" "Playing: Test Station"
 check_has "AI: radio_now with the songs" "$out" "Test Artist - Test Song (on Test Station)"
@@ -175,8 +207,6 @@ check "AI: no escape codes" eval '[[ $out != *$'"'"'\e'"'"'* ]]'
 out=$(lotus radio url http://127.0.0.1:$port/list.pls My Playlist)
 check_has "url: a .pls is opened to its stream" "$out" "▶ My Playlist"
 check_eq "url: the stream inside" "$(now url)" "http://127.0.0.1:$port/stream"
-out=$(lotus radio url ftp://example.com/x)
-check_has "url: only http and https" "$out" "not a stream link"
 out=$(lotus radio dead radio)
 check_has "a station that never plays says so" "$out" "Dead Radio does not play"
 check_has "with the reason" "$out" "not found"
@@ -192,9 +222,4 @@ check_has "stop" "$out" "Stopped: Test Station"
 check "stop: the player is gone" eval '! pgrep -f "lotus-radio-[0-9]* play .* --dir $state" >/dev/null'
 out=$(lotus radio stop)
 check_has "stop again: nothing plays" "$out" "No radio is playing"
-out=$(lotus radio nothing like this)
-check_has "no station with that name" "$out" "No station called"
-kill $fakepid 2>/dev/null
-out=$(lotus radio jazz music)
-check_has "no directory: it says so" "$out" "radio-browser.info does not answer"
-cleanup
+the_end
