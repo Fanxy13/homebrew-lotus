@@ -29,7 +29,7 @@ $script:NotOnWindows = @{
     shell     = @('bash-init is for bash on macOS and Linux. PowerShell has its own: lotus setup --hook', $false)
     yt        = @('/yt – a video as MP3 or MP4, or just one of its chapters – is not on Windows yet. Here /convert <link> saves the whole video as MP3 or MP4.', $true)
     qr        = @('QR codes (/qr) are for macOS only.', $false)
-    radio     = @('The radio (/radio) is for macOS for now: it plays with Apple’s AVFoundation and shows in Control Center.', $false)
+    radio     = @('The radio (/radio) is for macOS for now: it plays with AVFoundation from Apple and shows in Control Center.', $false)
 }
 
 function lotus {
