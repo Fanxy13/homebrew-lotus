@@ -147,6 +147,8 @@ Everything from 2.0 and 2.1 stays, and your settings carry over (also from 2.2 t
 | | `/ai stats` or `/stats` in `/ai` | What the web chat is doing right now, and what the AI did: answers, time, steps by tool – live; answers its questions too |
 | Audio | `/np`, `/play`, `/pause`, `/skip`, `/back` | What is playing, play, pause, next, previous |
 | | `/repeat`, `/mute`, `/vu`, `/vd` | Repeat, mute, volume up and down |
+| Radio | `/radio`, `/radio srf 3` | Internet radio: your stations, the most listened in your country, a search of 69,000 stations, the songs that played – it plays on in the background, with a sleep timer (macOS) |
+| | `/radio stop`, `/radio vol 40`, `/radio sleep 30`, `/radio fav` | Stop, volume, stop in 30 minutes, save the station among yours – `/pause`, `/play`, `/skip`, the media keys and Control Center work too |
 | Media | `/lotus visual` | Audio visualizer with 8 modes (space: next mode, `q`: quit) |
 | | `/convert` | Every converter and editor of Lotus in one list – a video as MP3 or MP4, one chapter, pictures to JPEG, PNG, HEIC …, the image editor, Remove BG, web pages as Word or PDF. Pick one; a link goes straight to `/yt convert`, a file or folder to the one you pick (macOS) |
 | | `/yt convert <link>` | Save MP3 or MP4 (resolution, frame rate) to `~/Downloads/Lotus` – all of it or one chapter, cut exactly where it starts and ends; the lotus blooms while it downloads. On Windows: `/convert <link>`, the whole video |
@@ -539,6 +541,38 @@ masks scored), `lib/qr/draw.py` draws it for the terminal and as PNG and SVG, an
 itself – Python 3 alone, nothing to install. Nothing leaves your computer. QR codes are for macOS; on Linux they work the
 same way (tested there), Windows says that `/qr` is for macOS only.
 
+## Internet radio
+
+`/radio` plays radio stations from all over the world – in the background, so the terminal is free again:
+
+```bash
+/radio                       # the radio's screen: your stations, popular ones, a search, the songs that played
+/radio srf 3                 # plays the station that fits best – one of yours first, then radio-browser.info
+/radio search bbc · top · top FR · genre jazz     # every station that fits · the most listened here, in France · a genre
+/radio fav · list · 2 · next # save the station that plays · your stations · your number 2 · the next of them
+/radio vol 40 · sleep 30     # the volume (kept for next time) · stop in 30 minutes, getting quieter at the end
+/radio now · history         # what plays · the songs that played
+/radio url https://example.com/stream.m3u "My station"   # a stream link of your own (also .pls and .m3u)
+```
+
+- **The screen** (`/radio`) has four tabs – *Your stations*, *Popular* (the most listened in your country), *Search* and
+  *Songs* – and the station that plays on top, with its song. ⏎ plays, space pauses, `+` `-` the volume, `f` saves a station
+  among yours (or removes it), `1`–`9` play your stations, `/` searches, `n` `p` the next and previous, `o` opens the
+  station's website, `c` copies the song, `s` stops, `q` closes – the radio plays on.
+- **In the background**: the radio plays on when the terminal closes, and macOS knows it as *Lotus Radio* – the media keys,
+  AirPods and Control Center play and pause it, `/np`, `/pause`, `/play`, `/skip` and `/back` work, and the start screen shows
+  the station's logo and the song. A station that drops out is called again, also after the Mac slept.
+- **The stations** come from [radio-browser.info](https://www.radio-browser.info), a free directory of about 69,000 stations
+  that anyone can add to: MP3, AAC, Ogg and HLS streams. Stations that do not work are left out; the most listened come first.
+- **Settings** (`/radio settings`, or `/settings` → *Radio*): the volume, the country of the popular stations (empty: the
+  region of your Mac), and the time of `/radio sleep`.
+
+What goes out: your search words and the country go to radio-browser.info, and the station you play is counted there (its
+list of the most listened is made of that) – nothing about you. The stream comes straight from the station. Your stations
+are in `~/.config/lotus/radio.tsv`, the songs in `~/.local/state/lotus/radio/history.tsv` (the last 1,000). The player is a
+small Swift program (`lib/radio/Radio.swift`, with Apple's AVFoundation) that Lotus builds once on your Mac. For macOS;
+Linux and Windows say that the radio is for macOS for now.
+
 ## Remove BG
 
 ```bash
@@ -661,6 +695,7 @@ is written as `~`. Normal level writes errors, warnings and important events; `d
 - What the AI remembers between conversations (`remember`, `/memory`) is a plain text file next to your settings (`~/.config/lotus/ai-memory.md`); passwords and keys are never kept.
 - The web chat (`/ai server`) listens on 127.0.0.1 only and never starts unless you start it. The browser signs in with an access key (`~/.local/state/lotus/ai-server.key`, only you can read it); the server answers only to its own address, checks a per-page token and the origin of every change, and never sends API keys to the browser. Commands from the web follow the same permissions as in the terminal – dangerous ones always ask, `sudo` never runs – and the port and other devices can only be changed in the terminal. Conversations are kept in `~/.local/state/lotus/ai-chats`, readable only by you. `/ai stats` answers the web chat's questions with the access key in a header, only from this Mac, and can do nothing but answer or stop; the statistics (`ai-stats.tsv`) keep counts and times, never what was said.
 - Links, package names, city names and shortcut names are validated; shortcuts cannot run shell commands.
+- The radio (`/radio`) sends search words and a country to radio-browser.info and tells it which station you play (with no id of yours); the stream comes straight from the station.
 - Plugins (`lotus plugin`) show what they may do before they are installed and need a yes. Limited plugins run in a macOS sandbox (only their own folders, no internet unless they ask for it, no keychain, no Apple Events, a clean environment without API keys); full ones run with your rights and must be allowed again after any change to their files. What you allowed is kept in `~/.config/lotus/plugins.tsv`.
 - `/yt convert` is meant for content you have the right to download. It does not bypass DRM or paywalls.
 - `/ios` only downloads official releases and checks compatibility before it does.

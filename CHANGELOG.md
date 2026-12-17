@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.8.0 – Internet radio
+
+`/radio` plays radio stations from all over the world in the background – your own stations, the most listened in your country, a search of the 69,000 stations of radio-browser.info, a sleep timer and the songs that played. For macOS.
+
+- **`/radio`** opens the radio's screen: tabs *Your stations*, *Popular*, *Search* and *Songs*, and the station that plays on top with its song, live. ⏎ plays, space pauses, `+` `-` volume, `f` saves or removes a station, `1`–`9` your stations, `/` searches, `n` `p` next and previous, `o` the station's website, `c` copies the song, `s` stops, `q` closes – and the radio plays on. Without a terminal `/radio` says what plays.
+- **`/radio <name>`** plays the station that fits best – one of yours first, then the directory (exact names and "Radio …" first, then by how many listen) – and says how to find the others. `/radio search`, `top [country]`, `genre` list stations to choose from by number; `/radio url <link> [name]` plays a stream of your own (`.pls` and `.m3u` are opened to their stream).
+- **In the background**: the player (`lib/radio/Radio.swift`, AVFoundation – MP3, AAC, Ogg Opus, HLS, Shoutcast) runs on its own and plays on when the terminal closes. It reads the song titles of the stream (a station's own name or slogan is no song), tells macOS what plays as *Lotus Radio* – so the media keys, AirPods and Control Center play and pause it, and the start screen shows the station's logo as the cover – calls a station that drops out again (and after sleep), and after a pause of more than 10 seconds goes on live.
+- **`/pause`, `/play`, `/skip`, `/back` and `/np`** work on the radio when it is what plays: next and previous go through your stations, `/np` shows the radio's card.
+- **Your stations** (`/radio fav`, `unfav`, `list`, `/radio 2`, `next`, `previous`), **volume** (`/radio vol 40`, `+`, `-`, kept for next time), **sleep timer** (`/radio sleep 30`, `1h`, `off` – it gets quieter over the last 20 seconds), **songs** (`/radio history`, the last 1,000), and **settings** (`/settings` → *Radio*: volume, the country of the popular stations, the time of the sleep timer).
+- **The AI** can find stations, play one, pause, stop, change the volume and say what plays (`radio_find`, `radio_play`, `radio_control`, `radio_now`).
+- Lotus' Swift helpers can carry an `Info.plist` now (`lotus_swift_build … Info.plist`): the radio needs one so that macOS lets it play `http://` streams, which most stations still have.
+- What goes out: search words and the country go to radio-browser.info, which also counts the station you play (no id of yours). The stream comes straight from the station.
+- Linux and Windows say that the radio is for macOS for now.
+- Tests: `tests/test-radio.zsh` (84 checks) with a stand-in for radio-browser.info and stations on this Mac (`tests/fake-radio.py`, a silent AAC stream with song titles, at volume 0): the player built with its Info.plist and named *Lotus Radio*, searching, the popular stations of a country, playing, the song and its history line, pause, volume, sleep timer, your stations, next and previous, a station's slogan that is no song, a station that never plays, a playlist, the directory that does not answer, `/np` and `/pause` handing over to the radio, the AI tools, every text in every language.
+- Run for real on macOS 27.2 in Terminal.app: Radio SRF 3, Radio Swiss Jazz, France Inter and BBC stations, the screen with every tab, a search, the songs, the station's logo on the start screen, Control Center and `/pause`.
+
 ## 3.7.0 – QR codes
 
 `/qr` makes a QR code from a text or a link – in the terminal, or as a JPG, PNG or SVG – and `/settings` → *QR codes* sets its colors and everything else. For macOS.

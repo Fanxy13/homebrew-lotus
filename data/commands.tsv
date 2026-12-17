@@ -41,6 +41,13 @@ Audio	/repeat	audio repeat	/repeat	Toggle repeat (Spotify, Music)	/repeat	0
 Audio	/mute	audio mute	/mute	Mute or unmute the Mac	/mute	0
 Audio	/vu	audio up	/vu	Volume up	/vu	0
 Audio	/vd	audio down	/vd	Volume down	/vd	0
+Radio	/radio	radio	/radio	The radio: your stations, the most listened in your country, a search and the songs that played – ⏎ plays, and it plays on in the background	/radio	0
+Radio	-	radio	/radio <name>	Plays the station that fits best – one of yours first, then the 69,000 of radio-browser.info	/radio srf 3	0
+Radio	-	radio stop	/radio stop · pause · play	Stop the radio, pause it, let it go on – /pause, /play, the media keys and Control Center work too	/radio stop	0
+Radio	-	radio fav	/radio fav · list · <number>	Save the station that plays among yours, list them, play your number 2	/radio 2	0
+Radio	-	radio vol	/radio vol 40 · sleep 30	The volume, kept for next time – and a sleep timer that gets quieter at the end	/radio sleep 30	0
+Radio	-	radio search	/radio search <words> · top [country] · genre <genre>	Every station that fits, the most listened of a country, the stations of a genre	/radio genre jazz	0
+Radio	-	radio history	/radio history	The songs that played on the radio – in /radio, ⏎ copies one to find it later	/radio history	0
 Weather	/weather	weather	/weather [city]	Weather with ASCII art and a 3-day forecast	/weather Tokyo	0
 AI	/ai	ai	/ai	Open the AI terminal: chat, code, create and change files – it plans bigger tasks step by step and asks before every change; /effort sets how hard it thinks, up to ultra	/ai	0
 AI	-	ai	/ai <question>	One question; the AI remembers the conversation for an hour	/ai what is a symlink?	0

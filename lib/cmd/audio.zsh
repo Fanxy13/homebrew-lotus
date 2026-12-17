@@ -7,6 +7,18 @@ lotus_cmd_audio() {
   shift   # "audio"
   local action=$1
   lotus_np_state
+  # Lotus' own radio (/radio) is told directly: no media keys, no permission – and /skip goes to the next station
+  if [[ $LOTUS_NP[id] == 'Lotus Radio' && $action == (now|play|pause|next|previous) && $LOTUS_OS == macos ]]; then
+    source $LOTUS_ROOT/lib/cmd/radio.zsh
+    lotus_lang_group radio
+    case $action in
+      now)            radio_now ;;
+      play|pause)     radio_pause $action ;;
+      next)           radio_step 1 ;;
+      previous)       radio_step -1 ;;
+    esac
+    return
+  fi
   case $action in
     now)              lotus_audio_now ;;
     play|pause|next|previous) lotus_audio_transport $action ;;

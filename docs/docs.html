@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/lotus.css?v=3.7.0">
-  <link rel="stylesheet" href="css/pages.css?v=3.7.0">
-  <script src="js/lotus.js?v=3.7.0"></script>
+  <link rel="stylesheet" href="css/lotus.css?v=3.8.0">
+  <link rel="stylesheet" href="css/pages.css?v=3.8.0">
+  <script src="js/lotus.js?v=3.8.0"></script>
 </head>
 <body>
   <lotus-nav></lotus-nav>
@@ -23,7 +23,7 @@
 
     <nav class="toc card">
       <a href="#install">Install</a><a href="#setup">First start</a><a href="#use">Using Lotus</a><a href="#settings">Settings</a>
-      <a href="#features">Features</a><a href="#config">Configuration file</a><a href="#ai">AI providers</a><a href="#bg">Remove BG</a><a href="#editor">Image editor</a><a href="#img">Image converter</a><a href="#icons">Folder icons</a><a href="#qr">QR codes</a><a href="#live">Live Server</a><a href="#meshchat">MeshChat</a><a href="#pets">Pets</a><a href="#clock">Clock</a><a href="#log">Log</a><a href="#update">Update and uninstall</a>
+      <a href="#features">Features</a><a href="#config">Configuration file</a><a href="#ai">AI providers</a><a href="#bg">Remove BG</a><a href="#editor">Image editor</a><a href="#img">Image converter</a><a href="#icons">Folder icons</a><a href="#qr">QR codes</a><a href="#radio">Radio</a><a href="#live">Live Server</a><a href="#meshchat">MeshChat</a><a href="#pets">Pets</a><a href="#clock">Clock</a><a href="#log">Log</a><a href="#update">Update and uninstall</a>
       <a href="#privacy">Privacy and security</a><a href="#trouble">Troubleshooting</a><a href="#changelog">Changelog</a>
     </nav>
 
@@ -99,6 +99,7 @@
         <tr><td>Weather and web</td><td>Default city, units (°C or °F), search engine (Google, DuckDuckGo, Bing, Ecosia, Brave)</td></tr>
         <tr><td>AI</td><td>Provider (automatic, Claude, Apple Intelligence, Ollama, OpenAI-compatible), how hard it thinks, model, API URL, API keys in the Keychain</td></tr>
         <tr><td>Remove BG</td><td>Model (Auto, BiRefNet, BiRefNet Lite, InSPyReNet), backend (Auto, MPS, CPU), output folder, manual refinement (offer, always, never), preview after processing, model cache</td></tr>
+        <tr><td>Radio</td><td>Volume (10 to 100 %, kept when you change it in <code>/radio</code>), the country of the popular stations (empty: the region of your Mac), the time of <code>/radio sleep</code> (15 minutes to 2 hours)</td></tr>
         <tr><td>QR codes</td><td>Color of the dots and of the ground (with a swatch – 18 named colors, your theme's color, transparent, or any <code>#rrggbb</code> with Enter), style (square, rounded, dots), error correction (L, M, Q, H), margin, pictures as JPG, PNG or SVG and their size, folder, after saving (open it, show it in Finder, copy it, nothing), size in the terminal, a sample code</td></tr>
         <tr><td>Pets</td><td>Your pets (adopt, talk, feed, rename, personality), the pet on the start screen, <code>/help</code> with a pet, reactions to typos and finished work, what pets think with (Apple Intelligence, the AI of <code>/ai</code>, nothing)</td></tr>
         <tr><td>Diagnostics</td><td>Log level (off, errors and warnings, normal, detailed, everything), keep logs for 1–90 days, startup details, open the log</td></tr>
@@ -410,6 +411,23 @@ typeset -gA LOTUS_SHORTCUTS=(<span class="t-acc">'tube' 'url|https://youtube.com
     </div>
     <p class="muted">Pictures are JPG, PNG or SVG, 1024 pixels by default; PNG and SVG can have a transparent ground. Two colors that are too alike get a warning – phones may not read them. A code holds up to 2,953 bytes of text (4,296 letters and digits, 7,089 digits) at error correction L; Lotus takes more error correction when it costs no size. Everything happens on your computer, with Python 3 alone. For macOS; on Windows <code>/qr</code> says that it is for macOS only.</p>
 
+    <h2 class="section" id="radio">Internet radio</h2>
+    <p><code>/radio</code> plays radio stations from all over the world – in the background, so the terminal is free again, and on when it closes. The screen shows your stations, the most listened in your country, a search and the songs that played, with the station that plays on top. macOS knows it as <em>Lotus Radio</em>: the media keys, AirPods and Control Center play and pause it, and the start screen shows the station’s logo and the song.</p>
+    <div class="table-wrap">
+      <table class="docs">
+        <tr><th>Command or key</th><th>What it does</th></tr>
+        <tr><td><code>/radio</code></td><td>The screen · <kbd>Enter</kbd> play · <kbd>Space</kbd> pause · <kbd>+</kbd> <kbd>-</kbd> volume · <kbd>f</kbd> save among yours · <kbd>1</kbd>–<kbd>9</kbd> your stations · <kbd>/</kbd> search · <kbd>←</kbd> <kbd>→</kbd> tabs · <kbd>o</kbd> website · <kbd>c</kbd> copy the song · <kbd>s</kbd> stop · <kbd>q</kbd> close (it plays on)</td></tr>
+        <tr><td><code>/radio srf 3</code></td><td>Plays the station that fits best – one of yours first, then radio-browser.info</td></tr>
+        <tr><td><code>/radio search bbc</code> · <code>top</code> · <code>top FR</code> · <code>genre jazz</code></td><td>Stations to choose from: every one that fits, the most listened here or in a country, a genre</td></tr>
+        <tr><td><code>/radio stop</code> · <code>pause</code> · <code>play</code></td><td>Stop, pause, go on – <code>/pause</code>, <code>/play</code>, <code>/skip</code>, <code>/back</code> and <code>/np</code> work too</td></tr>
+        <tr><td><code>/radio fav</code> · <code>unfav</code> · <code>list</code> · <code>2</code> · <code>next</code></td><td>Save the station that plays among yours, remove it, list them, play your number 2, the next of them</td></tr>
+        <tr><td><code>/radio vol 40</code> · <code>sleep 30</code></td><td>The volume, kept for next time · stop in 30 minutes, getting quieter at the end (<code>1h</code>, <code>off</code>)</td></tr>
+        <tr><td><code>/radio now</code> · <code>history</code></td><td>What plays · the songs that played (the last 1,000)</td></tr>
+        <tr><td><code>/radio url &lt;link&gt; [name]</code></td><td>A stream link of your own – also <code>.pls</code> and <code>.m3u</code></td></tr>
+      </table>
+    </div>
+    <p class="muted">The stations come from <a href="https://www.radio-browser.info">radio-browser.info</a>, a free directory of about 69,000 stations: search words and the country go there, and the station you play is counted (no id of yours). The stream comes straight from the station. Your stations are in <code>~/.config/lotus/radio.tsv</code>. The player is a small Swift program with Apple’s AVFoundation that Lotus builds once on your Mac. For macOS; Linux and Windows say that the radio is for macOS for now.</p>
+
     <h2 class="section" id="clock">Clock and keep awake</h2>
     <p><code>/clock</code> opens a full-screen clock in the colors of your theme. Six designs: minimal, big digits, a retro seven-segment display with faintly lit unused segments, Matrix rain that forms the digits, a round analog face drawn with braille dots, and a world clock with a day-and-night bar for every city. It uses your Mac's own clock and starts no background process.</p>
     <div class="table-wrap">
@@ -449,7 +467,7 @@ typeset -gA LOTUS_SHORTCUTS=(<span class="t-acc">'tube' 'url|https://youtube.com
 
     <h2 class="section" id="privacy">Privacy and security</h2>
     <div class="grid">
-      <div class="card"><h3>No accounts, no tracking</h3><p class="muted">Lotus has no server. It only goes online for what you ask: weather (Open-Meteo), updates (GitHub), downloads you confirm.</p></div>
+      <div class="card"><h3>No accounts, no tracking</h3><p class="muted">Lotus has no server. It only goes online for what you ask: weather (Open-Meteo), updates (GitHub), radio stations (radio-browser.info), downloads you confirm.</p></div>
       <div class="card"><h3>Nothing runs behind your back</h3><p class="muted">Installs, downloads and deletions are shown first and need a yes – the AI's file changes and commands too. Lotus never runs <code>sudo</code> and never stores passwords or Apple ID details.</p></div>
       <div class="card"><h3>Checked input</h3><p class="muted">Links must be http or https, package names and city names are validated, and shortcuts cannot run shell commands.</p></div>
       <div class="card"><h3>Trusted sources</h3><p class="muted">Apps come from Homebrew Cask, Minecraft servers from Mojang or PaperMC (checksums verified), iOS tools from their official releases, Remove BG models from their authors – pinned and checked with SHA-256.</p></div>
